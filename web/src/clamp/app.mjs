@@ -3,11 +3,12 @@ import '@fontsource/schibsted-grotesk/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './clamp.css';
 import {renderEvidence} from './evidence.mjs';
-import {features,defaults,materials} from './params.mjs';
+import {PARAMS,features,defaults,materials} from './params.mjs';
 import {unpack} from './nominal.mjs';
 import {instrument} from './scene.mjs';
 import measured from '../../../docs/stl_measurements.json';
 import evidence from '../../../docs/clamp-study.json';
+const dimensions=[['outer','Collar OD',58,64,1],['height','Collar height',60,64,1],['plate','Plate thickness',18,21,1],['mount','Mounting hole Ø',13,15,.5],['lugWidth','Lug width',34,38,1],['clearance','Bolt clearance Ø',8.5,9.5,.25]];
 const $=id=>document.getElementById(id);
 const options=(items)=>items.map(x=>`<option value="${x}">${x}</option>`).join('');
 const select=(id,title,items)=>`<label>${title}<select id="${id}">${options(items)}</select></label>`;
@@ -17,7 +18,7 @@ $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania
 <div class="mast"><h1>Clampforge</h1><span>MM–2021 / Split clamp flange</span><small>mm · °C · W</small></div>
 <div class="bench"><aside aria-label="Geometry and features"><h2>Feature tree</h2><div id="tree">${features.map((s,i)=>`<button data-stage="${i}" aria-pressed="${i===6}"><span>0${i+1}</span>${s}</button>`).join('')}</div>
 <div class="replay"><label>Build replay<input id="sequence" type="range" min="0" max="6" value="6"></label><button id="replay">Replay features</button><button id="skip" hidden>Skip to final</button></div><h2>Dimensions</h2>${range('bore','Shaft bore',46,52,50,.5,'mm')}${range('slot','Saw cut',2,5,3,.25,'mm')}
-<small>Edits rebuild the solid.</small><div class="metrics" id="geometry"></div></aside>
+<details class="more-dimensions"><summary>More dimensions</summary>${dimensions.map(([id,label,min,max,step])=>range(id,label,min,max,PARAMS[id],step,'mm')).join('')}</details><small>Edits rebuild the solid.</small><div class="metrics" id="geometry"></div></aside>
 <section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Underside','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
 <div class="cut">${select('axis','Section axis',['Y','X','Z'])}${range('slice','Cut position',0,100,100,1,'%')}</div><p id="probe">Select two points on the part to measure their separation.</p>
@@ -47,7 +48,8 @@ function message(s){$('status').textContent=s}
 function request(action,data={}){if(!worker){worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});worker.onmessage=receive;worker.onerror=failed}return new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});worker.postMessage({id,action,params:params(),stage,...data})})}
 const receive=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.payload)};
 const failed=e=>{pending.forEach(p=>p.reject(Error(e.message)));pending.clear();message('The calculation worker could not load. Reload to try again.')};
-const params=()=>({bore:+$('bore').value,slot:+$('slot').value});
+const params=()=>Object.fromEntries(['bore','slot',...dimensions.map(d=>d[0])].map(id=>[id,+$(id).value]));
+const nominalShape=()=>Object.entries(params()).every(([k,v])=>v===PARAMS[k]);
 const value=id=>+$ (id).value;
 const bc=()=>({...defaults,...params(),material:$('material').value,singlePad:$('padSet').selectedIndex===1,splitCooling:$('padSet').selectedIndex===2,corrected:$('corrected').checked,bolt:$('tight').checked && $('bolt').checked,tight:$('tight').checked,fixedBase:$('baseType').selectedIndex===1,fluxMode:$('source').selectedIndex===1,...Object.fromEntries(['hot','flux','ambient','base','hAir','baseH','contact'].map(k=>[k,value(k)]))});
 function controls(){
@@ -77,15 +79,15 @@ async function rebuild(){
  const id=++revision;refreshSurrogate?.();valid=false;invalidate();comparison=null;$('sheet').replaceChildren();$('fidelity').textContent='Compare the current solid with the supplied STL.';
  clearTimeout(timer);message('Rebuilding CAD features…');
  timer=setTimeout(async()=>{try{
- const response=params().bore===50&&params().slot===3?await nominal(stage):await request('build');if(id!==revision)return;
+ const response=nominalShape()?await nominal(stage):await request('build');if(id!==revision)return;
  metrics=response.metrics;view?.model(response.mesh);if(view)$('loading').hidden=true;
  $('geometry').innerHTML=table([['Volume',fmt(metrics.volume/1000,2)+' cm³'],['Surface',fmt(metrics.area/100,2)+' cm²']]);
  valid=true;message(features[stage]+' ready.'+(metrics.warnings.length?' '+metrics.warnings.join(' '):''));
  }catch(e){if(id===revision)message(String(e))}finally{controls()}},160)
 }
 async function job(label,fn){if(working||!valid)return;stopReplay();working=true;controls();message(label+'…');
- document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=true);
- try{await fn();message(label+' complete.')}catch(e){message(String(e))}finally{working=false;document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=false);controls()}}
+ document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,.more-dimensions input,#setup input,#setup select').forEach(el=>el.disabled=true);
+ try{await fn();message(label+' complete.')}catch(e){message(String(e))}finally{working=false;document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,.more-dimensions input,#setup input,#setup select').forEach(el=>el.disabled=false);controls()}}
 function showField(){if(!result)return;const values=frame<0?result.temperature:result.frames[frame].values;
  const bounds=view?.thermal(result,values,$('inferno').checked,$('autoRange').checked?[values.reduce((a,b)=>Math.min(a,b),Infinity),values.reduce((a,b)=>Math.max(a,b),-Infinity)]:[20,100]);
  $('mode').value='Thermal';view?.mode('Thermal');$('flow').disabled=frame>=0;view?.flow(result,$('flow').checked&&frame<0);$('legend').textContent=bounds?`Temperature · ${fmt(bounds[0])} — ${fmt(bounds[1])} °C · ${frame<0?'steady':frame*5+' s'}`:'';
@@ -108,7 +110,7 @@ $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
 $('compare').onclick=()=>job('Surface comparison',async()=>{comparison=await request('fidelity');view?.errors(comparison);$('mode').value='Deviation';view?.mode('Deviation');$('fidelity').innerHTML=table([
  ['Surface samples',comparison.samples],['Volume delta',fmt(100*(metrics.volume/measured.volume_mm3-1))+' %'],['Area delta',fmt(100*(metrics.area/measured.area_mm2-1))+' %'],['Centroid distance',fmt(Math.hypot(...metrics.centroid.map((v,i)=>v-measured.centroid_mm[i])),3)+' mm'],['Envelope ΔXYZ',metrics.bounds[1].map((v,i)=>fmt(v-metrics.bounds[0][i]-(measured.bounds[1][i]-measured.bounds[0][i]),3)).join(', ')+' mm'],['Mean / P95 / sampled max',[comparison.mean,comparison.p95,comparison.max].map(v=>fmt(v,3)).join(' / ')+' mm']]);$('legend').textContent='Signed surface distance · '+fmt(Math.min(...comparison.signedDistances),3)+' to '+fmt(Math.max(...comparison.signedDistances),3)+' mm · cyan inside, amber outside, lime within ±0.10 mm.';
 });
-async function sheet(){const views=await request('drawing');$('sheet').innerHTML='<h3>Split clamp · dimension sheet</h3><div class="views">'+views.map(v=>`<figure><svg role="img" aria-label="${v.name}" viewBox="${v.box}"><g fill="none" stroke="currentColor" stroke-width=".35"><path opacity=".4" stroke-dasharray="1 1" d="${v.hidden.join(' ')}"/><path d="${v.lines.join(' ')}"/></g></svg><figcaption>${v.name}</figcaption></figure>`).join('')+'</div><p>Dimensions in mm · OD 60 · bore '+params().bore+' · height 60 · mounts 4 × Ø14 on 80 square · slot '+params().slot+'</p><p>Yves Chaudron / Frank 3D · SOLIDWORKS Model Mania · CC BY-NC-SA 4.0</p>'}
+async function sheet(){const views=await request('drawing');$('sheet').innerHTML='<h3>Split clamp · dimension sheet</h3><div class="views">'+views.map(v=>`<figure><svg role="img" aria-label="${v.name}" viewBox="${v.box}"><g fill="none" stroke="currentColor" stroke-width=".35"><path opacity=".4" stroke-dasharray="1 1" d="${v.hidden.join(' ')}"/><path d="${v.lines.join(' ')}"/></g></svg><figcaption>${v.name}</figcaption></figure>`).join('')+'</div><p>Dimensions in mm · OD '+params().outer+' · bore '+params().bore+' · height '+params().height+' · mounts 4 × Ø'+params().mount+' on 80 square · slot '+params().slot+'</p><p>Yves Chaudron / Frank 3D · SOLIDWORKS Model Mania · CC BY-NC-SA 4.0</p>'}
 $('Drawing').onclick=()=>job('Drawing',sheet);$('Printreport').onclick=()=>job('Report',async()=>{await sheet();window.print()});
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='clampforge-'+name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 for(const ext of ['STEP','STL'])$(ext).onclick=()=>job(ext,async()=>save(await request(ext.toLowerCase()),'phase-1.'+ext.toLowerCase()));
@@ -117,7 +119,7 @@ $('JSON').onclick=()=>save(new Blob([JSON.stringify({units:{length:'mm',temperat
 $('setup').oninput=invalidate;
 document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',()=>{if($(el.id+'Value'))$(el.id+'Value').textContent=el.value+' '+el.dataset.unit}));
 $('tree').onclick=e=>{const btn=e.target.closest('button');if(btn){stopReplay();stageTo(+btn.dataset.stage)}};
-$('bore').oninput=$('slot').oninput=rebuild;$('pose').onchange=()=>view?.pose($('pose').value);$('wire').onchange=()=>view?.wire($('wire').checked);$('zup').onchange=()=>view?.up($('zup').checked);
+for(const key of Object.keys(params()))$(key).oninput=rebuild;$('pose').onchange=()=>view?.pose($('pose').value);$('wire').onchange=()=>view?.wire($('wire').checked);$('zup').onchange=()=>view?.up($('zup').checked);
 $('spin').onchange=()=>view?.spin($('spin').selectedIndex);$('slice').oninput=$('axis').onchange=()=>view?.section($('axis').value,value('slice')/100);
 $('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if((m==='Thermal'||m==='Mesh')&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value)};
 $('flow').onchange=()=>{if(result)view?.flow(result,$('flow').checked&&frame<0)};
@@ -126,7 +128,7 @@ $('play').onclick=()=>{if($('play').textContent==='Pause'){clearInterval(player)
 $('steady').onclick=()=>{clearInterval(player);$('play').textContent='Play heat-up';frame=-1;showField()};
 $('grid').selectedIndex=1;if(view&&!matchMedia('(prefers-reduced-motion: reduce)').matches){$('spin').selectedIndex=1;view.spin(1);if(!sessionStorage.getItem('clamp-intro')){sessionStorage.setItem('clamp-intro','1');replay()}else rebuild()}else rebuild();
 
-import('./surrogate-panel.mjs').then(({mountSurrogate})=>mountSurrogate($('surrogate'),([conductivity,hAir,baseH,contact])=>request('solve',{n:50,bc:{...defaults,conductivity,hAir,baseH,contact,pitch:2.5,corrected:true,tight:true,fluxMode:true,splitCooling:true}}),()=>stage===6&&params().bore===50&&params().slot===3)).then(fn=>{refreshSurrogate=fn}).catch(e=>{$('surrogate').textContent=e.message});
+import('./surrogate-panel.mjs').then(({mountSurrogate})=>mountSurrogate($('surrogate'),([conductivity,hAir,baseH,contact])=>request('solve',{n:50,bc:{...defaults,conductivity,hAir,baseH,contact,pitch:2.5,corrected:true,tight:true,fluxMode:true,splitCooling:true}}),()=>stage===6&&nominalShape())).then(fn=>{refreshSurrogate=fn}).catch(e=>{$('surrogate').textContent=e.message});
 
 $('prepareBasis').onclick=()=>job('Temperature basis',async()=>{
  const revision=basisGeneration,inputs={...runSettings.bc},b=await request('basis',runSettings);

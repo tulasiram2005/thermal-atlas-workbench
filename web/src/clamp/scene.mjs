@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {interpolateInferno} from 'd3-scale-chromatic';
+import {sectionSurface} from './section.mjs';
 import {makeHardware} from './hardware.mjs';
 import {surfaceWeights} from './interpolate.mjs';
 import {traces} from './flux.mjs';
@@ -29,6 +30,7 @@ export function instrument(host,onPick){
  const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),.025,52+r*Math.sin(a))}
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));const scaleMarks=new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e}));scene.add(scaleMarks);
  let flowLines,particles,paths=[],flowKey,phases=[],flowOn=false;
+ let cap,fieldDomain,cellLookup,capCache;
  let weights,surfaceT,surfaceColours,errorColours,dirty=true;
  let part,field=null,mesh,mode='Solid',deviation,result,values,scale,axis='Y',clip=1,wire=false,spin=0,lastTouch=0,gradient=false;
  const poses={Iso:[1.4,1.1,1.55],Front:[0,.01,2.3],Right:[2.3,.01,0],Underside:[0,-2.3,.001],Top:[0,2.3,.001],'Bore-down':[0,2.3,.001]};
@@ -39,7 +41,11 @@ export function instrument(host,onPick){
  }
  function drop(obj){if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}}
  function section(){
-   const limits={X:104,Y:60,Z:104},v={X:new T.Vector3(-1,0,0),Y:new T.Vector3(0,-1,0),Z:new T.Vector3(0,0,-1)};
+   const limits={X:104,Y:result?result.ny*result.h:60,Z:104},v={X:new T.Vector3(-1,0,0),Y:new T.Vector3(0,-1,0),Z:new T.Vector3(0,0,-1)};
+   const drawCap=result && clip>0 && clip<1 && ['Thermal','Mesh'].includes(mode);
+   const same=capCache && capCache.values===values && capCache.axis===axis && capCache.clip===clip && capCache.domain===fieldDomain;
+   if(!drawCap || !same){if(cap){cap.material.map.dispose();drop(cap);cap=null}capCache=null}
+   if(drawCap && !cap){cap=sectionSurface(result,values,axis,clip*limits[axis],t=>colour(t,gradient),fieldDomain,cellLookup);scene.add(cap);capCache={values,axis,clip,domain:fieldDomain}}
    for(const o of [field,part,flowLines,particles])if(o)o.material.clippingPlanes=clip>=1?[]:[new T.Plane(v[axis],clip*limits[axis])];
  }
  function paint(){
@@ -63,7 +69,8 @@ export function instrument(host,onPick){
  }
  function errors(data){deviation=data;const c=[];data.signedDistances.forEach(d=>{const target=new T.Color(d<0?0x5fd3e0:0xf2b35a);const v=Math.abs(d)<=.1?new T.Color(0xb6f23c):new T.Color(0x2a2d33).lerp(target,Math.min(1,Math.abs(d)/data.p95));v.toArray(c,c.length)});errorColours=new T.Float32BufferAttribute(c,3);paint()}
  function thermal(data,temperatures,inferno,domain){
-   if(result!==data)weights=null;
+   if(result!==data){weights=null;cellLookup=new Map(data.cells.map(([x,y,z],i)=>[x+data.n*(y+data.ny*z),i]))}
+   fieldDomain=domain;
    result=data;values=temperatures;scale=inferno;
    if(!field||field.count!==data.count){
      drop(field);field=new T.InstancedMesh(new T.BoxGeometry(data.h*.995,data.h*.995,data.h*.995),new T.MeshBasicMaterial(),data.count);scene.add(field);

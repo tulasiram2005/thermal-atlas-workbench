@@ -51,7 +51,7 @@ export function voxelize(mesh,n,settings={}){
   const h=settings.pitch??104/n, shift=settings.shift??0;
   if(!(h>=1 && h<=10 && shift>=0 && shift<1))throw Error("Unsupported mesh pitch or shift");
   n=Math.ceil(104/h+shift);
-  const {bvh}=surface(mesh), ny=Math.ceil(60/h+shift), ids=new Int32Array(n*ny*n).fill(-1);
+  const {bvh}=surface(mesh), ny=Math.ceil((settings.height??60)/h+shift), ids=new Int32Array(n*ny*n).fill(-1);
   const addr=(x,y,z)=>x+n*(y+ny*z),cells=[];
   const ray=new Ray(new Vector3(),new Vector3(0,0,1));
   for(let y=0;y<ny;y++)for(let x=0;x<n;x++){
@@ -116,7 +116,7 @@ export function assemble(grid,bc){
       }
       if(rr<bc.bore/2&&rad>=bc.bore/2-.15&&rr<rad){
         hotFaces++;if(bc.fluxMode)source[i]+=bc.flux*area;else hot[i]+=2*g;
-      }else if(dy===-1&&(y+.5-shift)*h<h&&feet.some(a=>(bc.splitCooling?[92]:feet).some(b=>Math.hypot(X-a,Z-b)<12))){
+      }else if(dy===-1&&(y+.5-shift)*h<h&&feet.some(a=>(bc.splitCooling?[92]:feet).some(b=>Math.hypot(X-a,Z-b)<Math.min(12,(bc.mount??14)/2+5)))){
         sinkFaces++;sink[i]+=bc.fixedBase?2*g:film(bc.baseH);
       }else {freeFaces++;air[i]+=film(bc.hAir)}
     }
@@ -146,7 +146,8 @@ export function assemble(grid,bc){
   // Its resistance models axial shank conduction only; it excludes preload and contact resistance.
   let boltG=0;
   if(bc.bolt){
-    const seats=[34,70].map(zSeat=>{
+    const width=bc.lugWidth??36;
+    const seats=[52-width/2,52+width/2].map(zSeat=>{
       let best=-1,dist=Infinity;
       cells.forEach(([x,y,z],i)=>{
         const X=(x+.5-shift)*h,Y=(y+.5-shift)*h,Z=(z+.5-shift)*h;
@@ -157,7 +158,7 @@ export function assemble(grid,bc){
       if(best<0)throw Error('Bolt seat unresolved');
       return best;
     });
-    boltG=50*Math.PI*(.008/2)**2/.036;
+    boltG=50*Math.PI*(.008/2)**2/(width/1000);
     contact.push([seats[0],seats[1],boltG]);
     for(const i of seats)diag[i]+=boltG;
   }
@@ -201,7 +202,7 @@ export function study(mesh,n,bc,transient=false){
   }
   // Reconstruct the cell-centred gradient from available neighbours for inspection.
   // One-sided differences are used at a missing neighbour. These values are post-processing.
-  const gradient=new Float32Array(N*3), k=materials[bc.material][0];let maxFlux=0;
+  const gradient=new Float32Array(N*3), k=bc.conductivity??materials[bc.material][0];let maxFlux=0;
   for(let i=0;i<N;i++){
     for(let axis=0;axis<3;axis++){
       const left=A.links[6*i+2*axis],right=A.links[6*i+2*axis+1];

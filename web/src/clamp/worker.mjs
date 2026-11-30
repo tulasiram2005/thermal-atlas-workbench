@@ -7,7 +7,7 @@ import {study,readSTL,fidelity} from './analysis.mjs';
 const ready=kernel({locateFile:()=>wasm}).then(setOC);
 let current, mesh, reference, key;
 function drawing(shape){
-  const half=shape.intersect(makeBox([-1,PARAMS.lugY,-1],[106,61,106]));
+  const half=shape.intersect(makeBox([-1,PARAMS.lugY,-1],[106,66,106]));
   return [['Front','XY'],['Plan','XZ'],['Right','YZ'],['Isometric',new ProjectionCamera([180,165,190],[-1,-.8,-1])],[`Section A–A · bolt axis at y = ${PARAMS.lugY} mm`,'XZ']].map(([name,camera],i)=>{
     const {visible,hidden}=drawProjection(i===4?half:shape,camera);
     return {name,box:visible.toSVGViewBox(4),lines:visible.toSVGPaths().flat(),hidden:hidden.toSVGPaths().flat()};
