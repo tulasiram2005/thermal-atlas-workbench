@@ -1,0 +1,59 @@
+// Reconstructed from the 2021 drawing. All lengths in mm. Native STL coordinates are Y-up.
+import {draw,makeCylinder,makeBox,measureShapeVolumeProperties,measureArea} from 'replicad';
+export const PARAMS=Object.freeze({bore:50,outer:60,slot:3,height:60,plate:20,wall:5,
+  pitch:80,mount:14,corner:12,side:75,blend:3,lugRadius:12,lugX:88,lugY:42,
+  lugWidth:36,tap:7,clearance:9,counter:15,counterDepth:8});
+export const features=['Flange blank','Pocket and ribs','Collar and bore','Clamp lug','Mounting pattern','Bolt seats','Saw cut'];
+function outline(p,inset=0){
+  const a=p.pitch/2,r=p.corner-inset,R=p.side+inset;
+  const rise=Math.sqrt((R+r)**2-a*a), cx=a-a*r/(R+r), cy=a+rise*r/(R+r);
+  const diag=a+r/Math.sqrt(2), side=a+rise-R;
+  return draw([-cx,-cy]).threePointsArcTo([cx,-cy],[0,-side])
+    .threePointsArcTo([cy,-cx],[diag,-diag]).threePointsArcTo([cy,cx],[side,0])
+    .threePointsArcTo([cx,cy],[diag,diag]).threePointsArcTo([-cx,cy],[0,side])
+    .threePointsArcTo([-cy,cx],[-diag,diag]).threePointsArcTo([-cy,-cx],[-side,0])
+    .threePointsArcTo([-cx,-cy],[-diag,-diag]).close();
+}
+function flange(p,inset,h){
+  return outline(p,inset).sketchOnPlane('XY').extrude(h).rotate(-90,[0,0,0],[1,0,0]).translate([52,0,52]);
+}
+const vertical=(x,z,r,h)=>makeCylinder(r,h,[x,0,z],[0,1,0]);
+export function buildModel(overrides={},stage=6){
+  const p={...PARAMS,...overrides}, warnings=[];
+  if(!(p.bore>=46&&p.bore<=52&&p.slot>=2&&p.slot<=5))throw Error('Parameters outside the verified modelling range.');
+  function blend(shape,filter){
+    try{return shape.fillet(p.blend,filter)}catch{warnings.push('A 3 mm blend was suppressed by the CAD kernel.');return shape}
+  }
+  let s=blend(flange(p,0,p.plate),f=>f.inPlane('XZ',[0,p.plate,0]));
+  const mounts=[12,92].flatMap(x=>[12,92].map(z=>[x,z]));
+  if(stage>=1){
+    let recess=flange(p,p.wall,p.plate-p.wall);
+    for(const [x,z] of mounts)recess=recess.cut(vertical(x,z,p.mount/2+p.wall,20));
+    recess=recess.cut(vertical(52,52,p.outer/2+p.wall,20));
+    recess=blend(recess,f=>f.inDirection("Y"));
+    recess=blend(recess,f=>f.inPlane('XZ',[0,15,0]));
+    s=s.cut(recess);
+  }
+  if(stage>=2){
+    s=s.fuse(vertical(52,52,p.outer/2,p.height));
+    s=blend(s,f=>f.inPlane('XZ',[0,20,0]).ofCurveType('CIRCLE').ofLength(Math.PI*p.outer));
+    s=s.cut(vertical(52,52,p.bore/2,p.height+1));
+  }
+  if(stage>=3){
+    const slope=Math.tan(Math.PI/12),r=p.lugRadius, x=p.lugX,y=p.lugY;
+    const tx=x+r*Math.sin(Math.PI/12),dy=r*Math.cos(Math.PI/12), back=72;
+    const span=dy+(tx-back)*slope;
+    let lug=draw([back,y-span]).lineTo([tx,y-dy]).threePointsArcTo([tx,y+dy],[x+r,y])
+      .lineTo([back,y+span]).close().sketchOnPlane('XY',34).extrude(p.lugWidth);
+    lug=blend(lug,f=>f.either([q=>q.inPlane('XY',34),q=>q.inPlane('XY',70)]));
+    s=s.fuse(lug).cut(vertical(52,52,p.bore/2,p.height+1));
+  }
+  if(stage>=4)for(const [x,z] of mounts)s=s.cut(vertical(x,z,p.mount/2,21));
+  if(stage>=5){
+    for(const [z,r,h] of [[33,p.tap/2,20],[52,p.clearance/2,19],[70-p.counterDepth,p.counter/2,p.counterDepth+1]])
+      s=s.cut(makeCylinder(r,h,[p.lugX,p.lugY,z],[0,0,1]));
+  }
+  if(stage>=6)s=s.cut(makeBox([52,-1,52-p.slot/2],[106,61,52+p.slot/2]));
+  const props=measureShapeVolumeProperties(s);
+  return {shape:s,metrics:{volume:props.volume,centroid:props.centerOfMass,area:measureArea(s),bounds:s.boundingBox.bounds,warnings}};
+}

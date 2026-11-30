@@ -1,0 +1,134 @@
+// SI internally. Sample with cell-centre rays through the rebuilt B-rep tessellation.
+import {BufferGeometry, Float32BufferAttribute, Vector3, Ray, DoubleSide} from 'three';
+import {MeshBVH} from 'three-mesh-bvh';
+export function surface(mesh){
+  const g=new BufferGeometry();
+  g.setAttribute('position',new Float32BufferAttribute(mesh.vertices,3));
+  if(mesh.triangles)g.setIndex(mesh.triangles);
+  return {g,bvh:new MeshBVH(g)};
+}
+export function fidelity(replica,reference,count=12000){
+  const a=surface(replica), b=surface(reference);
+  function sample(source,target,seed){
+    const index=source.g.index.array, pos=source.g.attributes.position;
+    const v=[new Vector3(),new Vector3(),new Vector3()],cross=new Vector3(),pt=new Vector3();
+    const triangle=i=>v.forEach((p,j)=>p.fromBufferAttribute(pos,index[i*3+j]));
+    const areas=new Float64Array(index.length/3);let sum=0;
+    for(let i=0;i<areas.length;i++){triangle(i);sum+=cross.crossVectors(v[1].sub(v[0]),v[2].sub(v[0])).length()/2;areas[i]=sum}
+    const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+    const distances=[];
+    for(let k=0;k<count;k++){
+      const area=random()*sum;let lo=0,hi=areas.length-1;
+      while(lo<hi){const mid=(lo+hi)>>1;if(areas[mid]<area)lo=mid+1;else hi=mid}
+      triangle(lo);const u=Math.sqrt(random()),w=random();
+      pt.copy(v[0]).multiplyScalar(1-u).addScaledVector(v[1],u*(1-w)).addScaledVector(v[2],u*w);
+      distances.push(target.bvh.closestPointToPoint(pt).distance);
+    }
+    return distances;
+  }
+  const one=sample(a,b,42),two=sample(b,a,43);
+  const sorted=one.concat(two).sort((x,y)=>x-y);
+  const deviations=Array.from({length:a.g.attributes.position.count},(_,i)=>b.bvh.closestPointToPoint(new Vector3().fromBufferAttribute(a.g.attributes.position,i)).distance);
+  const bins=[.05,.1,.2,.3,.5,1,2,Infinity].map((limit,i,limits)=>({upperMm:Number.isFinite(limit)?limit:null,count:sorted.filter(d=>d<=limit&&(i===0||d>limits[i-1])).length}));
+  return {samples:sorted.length,mean:sorted.reduce((x,y)=>x+y,0)/sorted.length,p95:sorted[Math.ceil(.95*sorted.length)-1],max:sorted.at(-1),bins,deviations};
+}
+export function readSTL(buffer){
+  const d=new DataView(buffer), count=d.getUint32(80,true),vertices=new Float32Array(count*9);
+  if(84+50*count!==buffer.byteLength)throw Error('Invalid reference triangle count');
+  for(let i=0;i<count;i++)for(let j=0;j<9;j++)vertices[i*9+j]=d.getFloat32(96+i*50+j*4,true);
+  return {vertices};
+}
+export function voxelize(mesh,n){
+  if(!Number.isInteger(n)||n<10||n>104)throw Error('Unsupported grid');
+  const {bvh}=surface(mesh), h=104/n,ny=Math.ceil(60/h), ids=new Int32Array(n*ny*n).fill(-1);
+  const addr=(x,y,z)=>x+n*(y+ny*z),cells=[];
+  const ray=new Ray(new Vector3(),new Vector3(0,0,1));
+  for(let y=0;y<ny;y++)for(let x=0;x<n;x++){
+    ray.origin.set((x+.5)*h+1e-7,(y+.5)*h+2e-7,-2);
+    const hits=bvh.raycast(ray,DoubleSide).map(v=>v.point.z).sort((a,b)=>a-b);
+    const cuts=hits.filter((v,i)=>!i||v-hits[i-1]>1e-5);
+    if(cuts.length%2)throw Error('Surface ray has an unmatched crossing');
+    for(let z=0;z<n;z++)if(cuts.filter(v=>v<(z+.5)*h).length%2){
+      ids[addr(x,y,z)]=cells.length;cells.push([x,y,z]);
+    }
+  }
+  return {ids,cells,n,ny,h};
+}
+// Nominal constant room-temperature properties for illustrative sensitivity studies.
+// [conductivity W/(m K), density kg/m³, heat capacity J/(kg K), expansion 1/K]
+export const materials={'Al 6061-T6':[167,2700,896,23.6e-6],'Carbon steel 1045':[49.8,7850,486,11.2e-6],
+  'Stainless 304':[16.2,8000,500,17.2e-6],'Grey cast iron':[46,7200,460,10.5e-6],
+  Copper:[401,8960,385,16.5e-6],'Titanium Ti-6Al-4V':[6.7,4430,526,8.6e-6]};
+const dirs=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+export function assemble(grid,bc){
+  const {cells,ids,n,ny,h}=grid,N=cells.length,m=h/1000,area=m*m;
+  const [k,rho,cp]=materials[bc.material],g=k*m;
+  const diag=new Float64Array(N),rhs=new Float64Array(N),hot=new Float64Array(N),sink=new Float64Array(N),air=new Float64Array(N),source=new Float64Array(N);
+  const links=new Int32Array(N*6).fill(-1),contact=[],lookup=(x,y,z)=>x<0||y<0||z<0||x>=n||y>=ny||z>=n?-1:ids[x+n*(y+ny*z)];
+  const film=c=>area/(1/c+m/(2*k));
+  let hotFaces=0,sinkFaces=0;
+  for(const [i,[x,y,z]] of cells.entries()){
+    for(let face=0;face<6;face++){
+      const [dx,dy,dz]=dirs[face],j=lookup(x+dx,y+dy,z+dz);
+      if(j>=0){links[6*i+face]=j;diag[i]+=g;continue}
+      const X=(x+.5)*h,Z=(z+.5)*h,rad=Math.hypot(X-52,Z-52);
+      const rr=Math.hypot(X+dx*h-52,Z+dz*h-52);
+      const slit=dz&&X>52&&Math.abs(Z-52)<bc.slot/2+1.1*h&&dz*(Z-52)<0&&rad>=bc.bore/2;
+      if(slit){
+        if(bc.tight&&dz===1){
+          let zz=z+1;while(zz<n&&lookup(x,y,zz)<0&&(zz-z)*h<=bc.slot+2*h)zz++;
+          const q=lookup(x,y,zz);
+          if(q>=0&&Math.abs((zz+.5)*h-52)<=bc.slot/2+1.1*h){
+            const conduct=area/(1/bc.contact+m/k);contact.push([i,q,conduct]);diag[i]+=conduct;diag[q]+=conduct;
+          }
+        }
+        continue;
+      }
+      if(rr<bc.bore/2&&rad>=bc.bore/2-.15&&rr<rad){
+        hotFaces++;if(bc.fluxMode)source[i]+=bc.flux*area;else hot[i]+=2*g;
+      }else if(dy===-1&&y===0&&[12,92].some(a=>[12,92].some(b=>Math.hypot(X-a,Z-b)<12))){
+        sinkFaces++;sink[i]+=bc.fixedBase?2*g:film(bc.baseH);
+      }else air[i]+=film(bc.hAir);
+    }
+    diag[i]+=hot[i]+sink[i]+air[i];rhs[i]=hot[i]*bc.hot+sink[i]*bc.base+air[i]*bc.ambient+source[i];
+  }
+  if(!hotFaces||!sinkFaces)throw Error('Grid does not resolve the bore or mounting pads');
+  return {diag,rhs,links,hot,sink,air,source,g,contact,mass:rho*cp*m**3,hotFaces,sinkFaces};
+}
+const dot=(a,b)=>{let sum=0;for(let i=0;i<a.length;i++)sum+=a[i]*b[i];return sum};
+export function pcg(A,rhs,initial,storage=0,tol=1e-9){
+  const {diag,links,g,contact}=A,N=diag.length,x=Float64Array.from(initial),ap=new Float64Array(N),p=new Float64Array(N),r=new Float64Array(N),z=new Float64Array(N);
+  const apply=v=>{
+    for(let i=0;i<N;i++){let value=(diag[i]+storage)*v[i];for(let d=0;d<6;d++){let j=links[6*i+d];if(j>=0)value-=g*v[j]}ap[i]=value}
+    for(const [i,j,c] of contact){ap[i]-=c*v[j];ap[j]-=c*v[i]}
+  };
+  apply(x);
+  for(let i=0;i<N;i++){r[i]=rhs[i]-ap[i];p[i]=z[i]=r[i]/(diag[i]+storage)}
+  const norm=Math.sqrt(dot(rhs,rhs))||1,history=[Math.sqrt(dot(r,r))/norm];let rz=dot(r,z);
+  for(let it=0;history.at(-1)>tol&&it<3000;it++){
+    apply(p);const alpha=rz/dot(p,ap);
+    if(!Number.isFinite(alpha))throw Error('Singular thermal system');
+    for(let i=0;i<N;i++){x[i]+=alpha*p[i];r[i]-=alpha*ap[i];z[i]=r[i]/(diag[i]+storage)}
+    const nr=dot(r,z);for(let i=0;i<N;i++)p[i]=z[i]+nr/rz*p[i];rz=nr;
+    history.push(Math.sqrt(dot(r,r))/norm);
+  }
+  apply(x);for(let i=0;i<N;i++)r[i]=rhs[i]-ap[i];
+  const residual=Math.sqrt(dot(r,r))/norm;
+  if(residual>tol*2||!Number.isFinite(residual))throw Error('True residual did not reach tolerance');
+  return {x,history,residual};
+}
+export const defaults={material:'Al 6061-T6',bore:50,slot:3,tight:false,hot:100,base:20,ambient:22,hAir:12,baseH:1800,contact:2500,fixedBase:false,fluxMode:false,flux:12000};
+export function study(mesh,n,bc,transient=false){
+  const grid=voxelize(mesh,n),A=assemble(grid,bc),N=A.diag.length,initial=new Float64Array(N).fill(bc.ambient);
+  const run=pcg(A,A.rhs,initial);let input=0,baseW=0,airW=0,peak=0,minimum=Infinity,mean=0;
+  run.x.forEach((T,i)=>{input+=A.source[i]+A.hot[i]*(bc.hot-T);baseW+=A.sink[i]*(T-bc.base);airW+=A.air[i]*(T-bc.ambient);if(T>run.x[peak])peak=i;minimum=Math.min(minimum,T);mean+=T/N});
+  const frames=[];
+  if(transient){
+    let previous=initial;const step=5,storage=A.mass/step;
+    frames.push({time:0,values:Float32Array.from(previous)});
+    for(let j=1;j<=12;j++){const b=A.rhs.map((v,i)=>v+storage*previous[i]);previous=pcg(A,b,previous,storage).x;frames.push({time:j*step,values:Float32Array.from(previous)})}
+  }
+  return {cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
+    count:N,mean,min:minimum,max:run.x[peak],peak,input,baseW,airW,balance:input-baseW-airW,contacts:A.contact.length,
+    boreGrowthMm:bc.bore*materials[bc.material][3]*(mean-bc.ambient),hotFaces:A.hotFaces,sinkFaces:A.sinkFaces};
+}

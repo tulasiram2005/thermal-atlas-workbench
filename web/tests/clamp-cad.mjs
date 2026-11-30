@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import {setOC} from 'replicad';
+import {buildModel} from '../src/clamp/model.mjs';
+const require=createRequire(import.meta.url);
+const path=new URL('../node_modules/replicad-opencascadejs/dist/replicad_single.wasm',import.meta.url).pathname;
+const kernel=require(path.replace('.wasm','.cjs'));
+setOC(await kernel({wasmBinary:fs.readFileSync(path)}));
+const {metrics,shape}=buildModel();
+console.log(JSON.stringify(metrics));
+const mesh=shape.mesh({tolerance:.06,angularTolerance:.15});
+fs.writeFileSync(process.argv[2]??'/tmp/thermal-clamp-mesh.json',JSON.stringify({mesh,metrics}));
