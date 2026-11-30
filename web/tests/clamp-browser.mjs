@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const root=path.resolve('dist-demo'), report={layouts:[],errors:[],external:[],checks:[]};
 const server=createServer(async(req,res)=>{
  try{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.join(root,pathname==='/'?'index.html':pathname);
- const data=await fs.readFile(file);const cfg=JSON.parse(await fs.readFile('../vercel.json','utf8'));for(const h of cfg.headers[0].headers)res.setHeader(h.key,h.value);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.json':'application/json'})[path.extname(file)]??'application/octet-stream');
+ const data=await fs.readFile(file);const cfg=JSON.parse(await fs.readFile('../vercel.json','utf8'));for(const h of cfg.headers.flatMap((rule,i)=>!i||pathname.startsWith('/assets/clamp-cad-worker-')?rule.headers:[]))res.setHeader(h.key,h.value);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.json':'application/json'})[path.extname(file)]??'application/octet-stream');
  res.end(data)}catch{res.writeHead(404).end()}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

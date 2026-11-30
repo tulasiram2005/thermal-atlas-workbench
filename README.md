@@ -104,3 +104,15 @@ After building, run `./build/solver_evaluate` on macOS/Linux, or `.\build\Releas
 ## Limitations
 
 Hardware telemetry is simulated. The 3D geometry uses Cartesian cells, not a general CAD mesh. Solver timings exclude assembly and browser rendering. The built app needs no external runtime requests; installing build dependencies needs internet access.
+
+## Clampforge · Model Mania 2021
+
+[Open the split-clamp lab](https://thermal-atlas-workbench.vercel.app/clamp.html) · [Download the measured study PDF](https://thermal-atlas-workbench.vercel.app/clamp/Clampforge-study.pdf)
+
+From the repository root run `npm --prefix web ci`, then `npm --prefix web run dev:clamp`. Open the local URL printed in Terminal and append `/clamp.html`.
+
+Start with the seven-stage feature replay. Edit the bore or saw cut to rebuild the solid in OpenCascade. **Compare surfaces** samples the reconstruction against the supplied STL. **Run thermal study** computes bore heating, pad heat removal and free-surface convection. Enable the optional heat-up history for twelve implicit steps or compare open and bridged slit conditions. Use the section control to inspect interior cells and the drawing button to generate projected views. Download STEP/STL/GLB geometry or the study JSON; print the current report or download the nominal PDF.
+
+The clamp grid is 50 × 50 across the footprint with 29 layers in height at nominal dimensions. The original browser Solver Lab now also supports 50 × 50 × 50. Its three methods run sequentially in the worker; a full comparison can take over a minute on slower devices.
+
+[Mesh metrology](docs/stl_measurements.json) · [Measured reconstruction and thermal checks](docs/clamp-study.json) · [50³ solver evidence](docs/grid-50.json) · [Study assumptions and reproduction](docs/CLAMPFORGE.md)
