@@ -1,0 +1,5 @@
+phase-1.stl by Yves Chaudron (Frank 3D on Printables), based on SOLIDWORKS Model Mania 2021 Phase 1.
+https://www.printables.com/model/751541-solidworks-model-mania-2021
+This mesh and its derivative clamp geometry, sections and drawings are shared under CC BY-NC-SA 4.0.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Changes in this project include measurements, feature reconstruction, voxel discretisation and numerical studies. SOLIDWORKS supplied the original challenge. No endorsement is implied.
