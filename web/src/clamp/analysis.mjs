@@ -28,9 +28,17 @@ export function fidelity(replica,reference,count=12000){
   }
   const one=sample(a,b,42),two=sample(b,a,43);
   const sorted=one.concat(two).sort((x,y)=>x-y);
-  const deviations=Array.from({length:a.g.attributes.position.count},(_,i)=>b.bvh.closestPointToPoint(new Vector3().fromBufferAttribute(a.g.attributes.position,i)).distance);
+  const point=new Vector3(),a0=new Vector3(),a1=new Vector3(),a2=new Vector3(),pos=b.g.attributes.position,idx=b.g.index.array;
+  const signedDistances=Array.from({length:a.g.attributes.position.count},(_,i)=>{
+    point.fromBufferAttribute(a.g.attributes.position,i);
+    const hit=b.bvh.closestPointToPoint(point),t=3*hit.faceIndex;
+    a0.fromBufferAttribute(pos,idx[t]);a1.fromBufferAttribute(pos,idx[t+1]);a2.fromBufferAttribute(pos,idx[t+2]);
+    const normal=a1.sub(a0).cross(a2.sub(a0));
+    return hit.distance*(normal.dot(point.sub(hit.point))<0?-1:1);
+  });
+  const deviations=signedDistances.map(Math.abs);
   const bins=[.05,.1,.2,.3,.5,1,2,Infinity].map((limit,i,limits)=>({upperMm:Number.isFinite(limit)?limit:null,count:sorted.filter(d=>d<=limit&&(i===0||d>limits[i-1])).length}));
-  return {samples:sorted.length,mean:sorted.reduce((x,y)=>x+y,0)/sorted.length,p95:sorted[Math.ceil(.95*sorted.length)-1],max:sorted.at(-1),bins,deviations};
+  return {samples:sorted.length,mean:sorted.reduce((x,y)=>x+y,0)/sorted.length,p95:sorted[Math.ceil(.95*sorted.length)-1],max:sorted.at(-1),bins,deviations,signedDistances};
 }
 export function readSTL(buffer){
   const d=new DataView(buffer), count=d.getUint32(80,true),vertices=new Float32Array(count*9);

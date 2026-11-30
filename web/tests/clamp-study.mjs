@@ -5,7 +5,7 @@ const {mesh,metrics}=JSON.parse(fs.readFileSync(process.argv[2]??'/tmp/thermal-c
 const boundaries={corrected:true,boundaryAreas:metrics.boundaryAreas};
 const buf=fs.readFileSync('public/clamp/phase-1.stl');
 const ref=readSTL(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));
-const {deviations,...deviation}=fidelity(mesh,ref);
+const {deviations,signedDistances,...deviation}=fidelity(mesh,ref);
 const cases=[];
 for(const [n,tight] of [[26,false],[50,false],[50,true],[52,false],[104,false]]){
  const {cells,history,temperature,frames,gradient,...summary}=study(mesh,n,{...defaults,...boundaries,tight});

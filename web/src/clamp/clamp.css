@@ -19,3 +19,6 @@ label{font-size:13px;display:block}aside label{margin:10px 0}output,dd,td,.metri
 @media(min-width:1280px){.bench{grid-template-columns:clamp(220px,18vw,280px) minmax(0,1fr) clamp(265px,23vw,340px);height:max(660px,calc(100svh - 102px))}.bench>aside,.viewport{overflow:auto}.viewport{display:grid;grid-template-rows:auto minmax(260px,1fr) auto auto auto auto auto auto}.viewport #scene{min-height:260px}.bench .primary{position:sticky;bottom:0}.bench aside{scrollbar-width:thin}}
 @media(max-width:767px){.mast span,.mast small{font-size:10px}.mast h1{font-size:29px}.viewport #scene{height:57svh;flex:none}.bench{display:flex;flex-direction:column}.viewport{order:-1}}
 #instant{padding:16px clamp(16px,3vw,54px);border-block:1px solid var(--line)}#instant p{color:var(--muted)}#basisControls{display:flex;flex-wrap:wrap;gap:16px}#basisControls label{min-width:180px}#basisSummary{float:none;display:block;padding:6px 0}
+#legend:not(:empty)::before{content:'';display:block;width:min(240px,100%);height:6px;margin:0 0 5px;background:linear-gradient(90deg,#0b1b3a,#1e4e8c,#3aa0b8,#e7e1c4,#f2b35a,#e4572e,#7a1020)}
+#bench:has(#mode option[value="Deviation"]:checked) #legend::before{background:linear-gradient(90deg,#5fd3e0,#2a2d33,#b6f23c,#2a2d33,#f2b35a)}
+#bench:has(#inferno:checked) #legend::before{background:linear-gradient(90deg,#000004,#57106e,#bc3754,#f98c0a,#fcffa4)}

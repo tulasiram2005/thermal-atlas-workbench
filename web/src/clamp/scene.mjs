@@ -22,6 +22,7 @@ export function instrument(host,onPick){
  orbit.target.set(52,21,52);orbit.enableDamping=true;orbit.minDistance=65;orbit.maxDistance=500;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const key=new T.DirectionalLight(0xfff1d3,2.8);key.position.set(-80,160,70);scene.add(key,new T.HemisphereLight(0xeaf2ff,0x58442c,1.5));
+ const rim=new T.DirectionalLight(0x9cc9d6,1);rim.position.set(60,45,-100);scene.add(rim);
  const disc=new T.Mesh(new T.CylinderGeometry(84,84,1,100),new T.MeshStandardMaterial({color:0x101216,roughness:.88}));disc.position.set(52,-.5,52);scene.add(disc);
  const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),.025,52+r*Math.sin(a))}
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));scene.add(new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e})));
@@ -58,7 +59,7 @@ export function instrument(host,onPick){
    g.setAttribute('normal',new T.Float32BufferAttribute(mesh.normals,3));
    part=new T.Mesh(g,new T.MeshPhysicalMaterial({roughness:.42,envMapIntensity:.6,clearcoat:0,side:T.DoubleSide}));scene.add(part);paint();
  }
- function errors(data){deviation=data;const c=[];data.deviations.forEach(d=>colour(d/Math.max(data.p95,.001),true).toArray(c,c.length));errorColours=new T.Float32BufferAttribute(c,3);paint()}
+ function errors(data){deviation=data;const c=[];data.signedDistances.forEach(d=>{const target=new T.Color(d<0?0x5fd3e0:0xf2b35a);const v=Math.abs(d)<=.1?new T.Color(0xb6f23c):new T.Color(0x2a2d33).lerp(target,Math.min(1,Math.abs(d)/data.p95));v.toArray(c,c.length)});errorColours=new T.Float32BufferAttribute(c,3);paint()}
  function thermal(data,temperatures,inferno,domain){
    if(result!==data)weights=null;
    result=data;values=temperatures;scale=inferno;
