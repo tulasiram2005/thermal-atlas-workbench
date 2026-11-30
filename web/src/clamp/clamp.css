@@ -26,3 +26,9 @@ label{font-size:13px;display:block}aside label{margin:10px 0}output,dd,td,.metri
 .viewport .assembly{padding:5px 16px;border-block:1px solid var(--line);font-size:13px}.assembly label{display:inline-block;margin-right:12px}.assembly p{color:var(--muted)}.viewport .assembly:not([open]){height:max-content}
 #pinned:empty{display:none}#pinned{margin:0;padding:4px 14px 4px 40px;font:12px 'IBM Plex Mono',monospace;color:var(--text)}.more-dimensions{padding:6px 0 14px}.more-dimensions summary{color:var(--muted)}.viewport{grid-auto-rows:min-content}
 .heat-bar{height:9px;border-radius:1px;margin-bottom:18px}.surrogate-panel details{padding:12px 0}.surrogate-panel details svg{display:block}
+.inspector-group{padding:0 0 8px;border-bottom:1px solid var(--line)}.inspector-group summary{font:600 14px 'Schibsted Grotesk',sans-serif;padding:9px 0}.inspector-group label{font-size:12px}
+.evidence-nav,.panel-nav{display:flex;gap:4px;padding:8px 16px;background:var(--panel);flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.evidence-nav a{font-size:13px;text-decoration:none;padding:8px;color:var(--muted)}.evidence-nav a:hover,.evidence-nav a:focus-visible{color:var(--text)}
+@media(min-width:768px) and (max-width:1279px){.bench{position:relative;display:grid;grid-template-columns:190px minmax(0,1fr)}.bench .viewport{grid-column:2;grid-row:1}.panel-nav{grid-column:2;grid-row:2}.drawer-open #thermal-controls{position:absolute;z-index:3;right:0;top:0;width:min(340px,80%);max-height:80svh;overflow:auto;border:1px solid var(--line)}.bench form{display:block}}
+@media(max-width:767px){.panel-nav{order:-1;position:sticky;top:0;z-index:2;justify-content:center}.bench form{display:block}.bench #thermal-controls,.bench #part-controls{width:100%}.panel-nav button[aria-expanded=true]{color:var(--brass);border-color:var(--brass)}}
+@media print{.panel-nav,.evidence-nav,.surrogate-panel,.assembly{display:none!important}}

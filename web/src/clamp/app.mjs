@@ -179,3 +179,5 @@ function updateAssembly(){view?.hardware({showShaft:$('shaft').checked,showScrew
 for(const id of ['shaft','screw','explode','tight','bore'])$(id).addEventListener('input',updateAssembly);
 
 if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('/clamp-kernel-sw.js',{scope:'/clamp.html'}).catch(()=>{});
+import {instrumentLayout} from './layout.mjs';
+instrumentLayout();
