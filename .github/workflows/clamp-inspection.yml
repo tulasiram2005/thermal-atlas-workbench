@@ -21,6 +21,14 @@ jobs:
           node-version: 22
       - run: npm ci && npm run build:demo
       - run: node tests/clamp-browser.mjs
+      - name: Measure mobile accessibility and performance
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-demo >/tmp/clamp-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4173/clamp.html >/dev/null
+          ./node_modules/.bin/lighthouse http://127.0.0.1:4173/clamp.html --chrome-flags="--headless --no-sandbox --enable-unsafe-swiftshader" --only-categories=accessibility,performance --output=json --output-path=../results/clamp/lighthouse.json --quiet
+          node -e "const r=require('../results/clamp/lighthouse.json'); if(r.runtimeError) throw Error(r.runtimeError.message); for(const c of Object.values(r.categories)) console.log(c.title, c.score * 100)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
