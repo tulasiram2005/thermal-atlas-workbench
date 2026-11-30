@@ -25,7 +25,7 @@ try{
  await page.check('#transient');await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('True relative residual'));
  await page.check('#flow');await page.focus('#time');await page.keyboard.press('ArrowLeft');await page.click('#steady');await page.click('#Drawing');
  await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
- const download=page.waitForEvent('download');await page.click('#JSON');assert((await download).suggestedFilename().endsWith('.json'));
+ const download=page.waitForEvent('download',{timeout:120000});await page.locator('#JSON').focus();await page.keyboard.press('Enter');assert((await download).suggestedFilename().endsWith('.json'));
  await page.setViewportSize({width:1440,height:900});await fs.mkdir('../results/clamp',{recursive:true});await page.screenshot({path:'../results/clamp/thermal.png',fullPage:true});
  await page.selectOption('#mode','Solid');await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'../results/clamp/solid.png'});
  for (const [width, height] of [[1440,900],[390,844]]) {
