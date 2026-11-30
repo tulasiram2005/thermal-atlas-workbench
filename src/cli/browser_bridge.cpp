@@ -10,12 +10,12 @@
 extern "C" EXPORT const char* thermal_compare(int n, int neck) {
     static std::string output;
     try {
-        if ((n!=3 && n!=6 && n!=9 && n!=12) || (neck!=0 && neck!=1))
-            throw std::invalid_argument("Choose resolution 3, 6, 9 or 12 and a valid geometry");
+        if ((n!=3 && n!=6 && n!=9 && n!=12 && n!=24 && n!=50) || (neck!=0 && neck!=1))
+            throw std::invalid_argument("Choose resolution 3, 6, 9, 12, 24 or 50 and a valid geometry");
         const auto grid=wb::thermal_grid(n,neck!=0);
         nlohmann::json runs=nlohmann::json::array();
         for(auto method:{wb::ThermalMethod::Jacobi,wb::ThermalMethod::GaussSeidel,wb::ThermalMethod::PCG}) {
-            const auto r=wb::thermal_solve(grid,method);
+            const auto r=wb::thermal_solve(grid,method,1e-8,n==50?40000:20000);
             const char* name=method==wb::ThermalMethod::Jacobi?"Jacobi":method==wb::ThermalMethod::GaussSeidel?"Gauss-Seidel":"Diagonal PCG";
             runs.push_back({{"method",name},{"temperature",r.temperature},{"iterations",r.iterations},
                 {"converged",r.converged},{"relative_residual",r.relative_residual},{"elapsed_ms",r.elapsed_ms},

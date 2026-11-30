@@ -1,0 +1,33 @@
+import kernel from 'replicad-opencascadejs';
+import wasm from 'replicad-opencascadejs/wasm?url';
+import {setOC,drawProjection,ProjectionCamera,makeBox} from 'replicad';
+import {buildModel} from './model.mjs';
+import {study,readSTL,fidelity} from './analysis.mjs';
+const ready=kernel({locateFile:()=>wasm}).then(setOC);
+let current, mesh, reference;
+function drawing(shape){
+  const half=shape.intersect(makeBox([-1,-1,-1],[105,61,52]));
+  return [['Front','XY'],['Plan','XZ'],['Right','YZ'],['Isometric',new ProjectionCamera([180,165,190],[-1,-.8,-1])],['Section A–A · z = 52 mm','XY']].map(([name,camera],i)=>{
+    const {visible,hidden}=drawProjection(i===4?half:shape,camera);
+    return {name,box:visible.toSVGViewBox(4),lines:visible.toSVGPaths().flat(),hidden:hidden.toSVGPaths().flat()};
+  });
+}
+self.onmessage=async({data})=>{
+  try{
+    await ready;
+    let payload;
+    if(data.action==='build'){
+      current?.shape.delete();current=buildModel(data.params,data.stage);
+      mesh=current.shape.mesh({tolerance:.06,angularTolerance:.15});
+      payload={mesh,metrics:current.metrics};
+    }else if(data.action==='solve')payload=study(mesh,data.n,data.bc,data.transient);
+    else if(data.action==='fidelity'){
+      reference??=readSTL(await (await fetch('/clamp/phase-1.stl')).arrayBuffer());
+      payload=fidelity(mesh,reference);
+    }else if(data.action==='drawing')payload=drawing(current.shape);
+    else if(data.action==='step')payload=current.shape.blobSTEP();
+    else if(data.action==='stl')payload=current.shape.blobSTL({binary:true});
+    else throw Error('Unknown operation');
+    self.postMessage({id:data.id,payload});
+  }catch(e){self.postMessage({id:data.id,error:String(e)})}
+};

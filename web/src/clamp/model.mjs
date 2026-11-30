@@ -1,9 +1,6 @@
 // Reconstructed from the 2021 drawing. All lengths in mm. Native STL coordinates are Y-up.
 import {draw,makeCylinder,makeBox,measureShapeVolumeProperties,measureArea} from 'replicad';
-export const PARAMS=Object.freeze({bore:50,outer:60,slot:3,height:60,plate:20,wall:5,
-  pitch:80,mount:14,corner:12,side:75,blend:3,lugRadius:12,lugX:88,lugY:42,
-  lugWidth:36,tap:7,clearance:9,counter:15,counterDepth:8});
-export const features=['Flange blank','Pocket and ribs','Collar and bore','Clamp lug','Mounting pattern','Bolt seats','Saw cut'];
+import {PARAMS} from './params.mjs';
 function outline(p,inset=0){
   const a=p.pitch/2,r=p.corner-inset,R=p.side+inset;
   const rise=Math.sqrt((R+r)**2-a*a), cx=a-a*r/(R+r), cy=a+rise*r/(R+r);

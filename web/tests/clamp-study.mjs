@@ -7,7 +7,7 @@ const ref=readSTL(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength)
 const {deviations,...deviation}=fidelity(mesh,ref);
 const cases=[];
 for(const [n,tight] of [[26,false],[50,false],[50,true],[52,false],[104,false]]){
- const {cells,history,temperature,frames,...summary}=study(mesh,n,{...defaults,tight});
+ const {cells,history,temperature,frames,gradient,...summary}=study(mesh,n,{...defaults,tight});
  assert(Math.abs(summary.balance/summary.input)<1e-5);assert(summary.min>=19.999&&summary.max<=100.001);
  cases.push({tight,...summary});
 }

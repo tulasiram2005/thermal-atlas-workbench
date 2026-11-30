@@ -18,8 +18,8 @@ std::vector<double> multiply(const ThermalGrid& g,const std::vector<double>& x){
 }
 }
 ThermalGrid thermal_grid(int n,bool neck,double source){
-    if(n<3||n>32||!std::isfinite(source)||std::abs(source)>1e7)
-        throw std::invalid_argument("Grid n must be 3..32; finite bounded source required");
+    if(n<3||n>50||!std::isfinite(source)||std::abs(source)>1e7)
+        throw std::invalid_argument("Grid n must be 3..50; finite bounded source required");
     ThermalGrid g;g.n=n;g.h=1.0/n;g.conductance=10*g.h;g.source=source;
     std::vector<int> ids(static_cast<std::size_t>(n*n*n),-1);
     auto index=[n](int x,int y,int z){return static_cast<std::size_t>((z*n+y)*n+x);};

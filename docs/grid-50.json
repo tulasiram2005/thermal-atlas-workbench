@@ -1,0 +1,52 @@
+[
+  {
+    "neck": 0,
+    "n": 50,
+    "cells": 125000,
+    "runs": [
+      {
+        "method": "Jacobi",
+        "iterations": 21748,
+        "relative_residual": 9.99577428066092e-9,
+        "elapsed_ms": 23225.862083
+      },
+      {
+        "method": "Gauss-Seidel",
+        "iterations": 10873,
+        "relative_residual": 9.991655571930722e-9,
+        "elapsed_ms": 15002.576208
+      },
+      {
+        "method": "Diagonal PCG",
+        "iterations": 193,
+        "relative_residual": 9.79230203385344e-9,
+        "elapsed_ms": 260.648792
+      }
+    ]
+  },
+  {
+    "neck": 1,
+    "n": 50,
+    "cells": 87413,
+    "runs": [
+      {
+        "method": "Jacobi",
+        "iterations": 11676,
+        "relative_residual": 9.988827625618391e-9,
+        "elapsed_ms": 6532.552209
+      },
+      {
+        "method": "Gauss-Seidel",
+        "iterations": 5836,
+        "relative_residual": 9.981573968244377e-9,
+        "elapsed_ms": 4458.940709
+      },
+      {
+        "method": "Diagonal PCG",
+        "iterations": 258,
+        "relative_residual": 9.97345392459502e-9,
+        "elapsed_ms": 187.307708
+      }
+    ]
+  }
+]

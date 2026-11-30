@@ -1,0 +1,34 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve('dist-demo'), report={layouts:[],errors:[],external:[],checks:[]};
+const server=createServer(async(req,res)=>{
+ try{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.join(root,pathname==='/'?'index.html':pathname);
+ const data=await fs.readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.json':'application/json'})[path.extname(file)]??'application/octet-stream');
+ res.end(data)}catch{res.writeHead(404).end()}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ browser=await chromium.launch({channel:process.env.CLAMP_CHROME||'chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await browser.newPage();page.on('pageerror',e=>report.errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});
+ page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(base))report.external.push(r.url())});
+ const base='http://127.0.0.1:'+server.address().port;
+ await page.goto(base+'/clamp.html');await page.waitForFunction(()=>document.querySelector('#solve')?.disabled===false,{},{timeout:60000});
+ for(const w of [360,768,1280,1920]){
+  await page.setViewportSize({width:w,height:900});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));report.layouts.push(w);
+ }
+ await page.click('#compare');await page.waitForFunction(()=>document.querySelector('#fidelity').textContent.includes('P95'));
+ await page.check('#transient');await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('True relative residual'));
+ await page.focus('#time');await page.keyboard.press('ArrowLeft');await page.click('#steady');await page.click('#Drawing');
+ await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
+ const download=page.waitForEvent('download');await page.click('#JSON');assert((await download).suggestedFilename().endsWith('.json'));
+ await page.setViewportSize({width:1440,height:900});await fs.mkdir('../results/clamp',{recursive:true});await page.screenshot({path:'../results/clamp/thermal.png',fullPage:true});
+ await page.selectOption('#mode','Solid');await page.screenshot({path:'../results/clamp/solid.png'});
+ await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
+ report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
+ assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
+}finally{await browser?.close();server.close()}

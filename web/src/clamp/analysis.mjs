@@ -52,13 +52,29 @@ export function voxelize(mesh,n){
       ids[addr(x,y,z)]=cells.length;cells.push([x,y,z]);
     }
   }
-  return {ids,cells,n,ny,h};
+  // Slender tangencies can leave orphan voxels at intermediate pitch. The CAD solid is connected.
+  const seen=new Uint8Array(cells.length),groups=[];
+  for(let i=0;i<cells.length;i++)if(!seen[i]){
+    const group=[i];seen[i]=1;
+    for(let head=0;head<group.length;head++){
+      const [x,y,z]=cells[group[head]];
+      for(const [dx,dy,dz] of dirs){
+        const X=x+dx,Y=y+dy,Z=z+dz;
+        if(X<0||X>=n||Y<0||Y>=ny||Z<0||Z>=n)continue;
+        const j=ids[addr(X,Y,Z)];if(j>=0&&!seen[j]){seen[j]=1;group.push(j)}
+      }
+    }
+    groups.push(group);
+  }
+  if(!groups.length)throw Error('No occupied cells');
+  const kept=groups.sort((a,b)=>b.length-a.length)[0].sort((a,b)=>a-b).map(i=>cells[i]);
+  ids.fill(-1);kept.forEach(([x,y,z],i)=>{ids[addr(x,y,z)]=i});
+  return {ids,cells:kept,n,ny,h,discarded:cells.length-kept.length};
 }
 // Nominal constant room-temperature properties for illustrative sensitivity studies.
 // [conductivity W/(m K), density kg/m³, heat capacity J/(kg K), expansion 1/K]
-export const materials={'Al 6061-T6':[167,2700,896,23.6e-6],'Carbon steel 1045':[49.8,7850,486,11.2e-6],
-  'Stainless 304':[16.2,8000,500,17.2e-6],'Grey cast iron':[46,7200,460,10.5e-6],
-  Copper:[401,8960,385,16.5e-6],'Titanium Ti-6Al-4V':[6.7,4430,526,8.6e-6]};
+import {materials} from './params.mjs';
+export {defaults} from './params.mjs';
 const dirs=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
 export function assemble(grid,bc){
   const {cells,ids,n,ny,h}=grid,N=cells.length,m=h/1000,area=m*m;
@@ -70,7 +86,8 @@ export function assemble(grid,bc){
   for(const [i,[x,y,z]] of cells.entries()){
     for(let face=0;face<6;face++){
       const [dx,dy,dz]=dirs[face],j=lookup(x+dx,y+dy,z+dz);
-      if(j>=0){links[6*i+face]=j;diag[i]+=g;continue}
+      const crossesSlot=dz!==0 && (x+.5)*h>52 && ((z+.5)*h-52)*((z+dz+.5)*h-52)<0;
+      if(j>=0&&!crossesSlot){links[6*i+face]=j;diag[i]+=g;continue}
       const X=(x+.5)*h,Z=(z+.5)*h,rad=Math.hypot(X-52,Z-52);
       const rr=Math.hypot(X+dx*h-52,Z+dz*h-52);
       const slit=dz&&X>52&&Math.abs(Z-52)<bc.slot/2+1.1*h&&dz*(Z-52)<0&&rad>=bc.bore/2;
@@ -117,7 +134,6 @@ export function pcg(A,rhs,initial,storage=0,tol=1e-9){
   if(residual>tol*2||!Number.isFinite(residual))throw Error('True residual did not reach tolerance');
   return {x,history,residual};
 }
-export const defaults={material:'Al 6061-T6',bore:50,slot:3,tight:false,hot:100,base:20,ambient:22,hAir:12,baseH:1800,contact:2500,fixedBase:false,fluxMode:false,flux:12000};
 export function study(mesh,n,bc,transient=false){
   const grid=voxelize(mesh,n),A=assemble(grid,bc),N=A.diag.length,initial=new Float64Array(N).fill(bc.ambient);
   const run=pcg(A,A.rhs,initial);let input=0,baseW=0,airW=0,peak=0,minimum=Infinity,mean=0;
@@ -128,7 +144,18 @@ export function study(mesh,n,bc,transient=false){
     frames.push({time:0,values:Float32Array.from(previous)});
     for(let j=1;j<=12;j++){const b=A.rhs.map((v,i)=>v+storage*previous[i]);previous=pcg(A,b,previous,storage).x;frames.push({time:j*step,values:Float32Array.from(previous)})}
   }
-  return {cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
+  // Reconstruct the cell-centred gradient from available neighbours for inspection.
+  // One-sided differences are used at a missing neighbour. These values are post-processing.
+  const gradient=new Float32Array(N*3), k=materials[bc.material][0];let maxFlux=0;
+  for(let i=0;i<N;i++){
+    for(let axis=0;axis<3;axis++){
+      const left=A.links[6*i+2*axis],right=A.links[6*i+2*axis+1];
+      const span=Number(left>=0)+Number(right>=0);
+      gradient[3*i+axis]=span?(run.x[right>=0?right:i]-run.x[left>=0?left:i])/(span*grid.h/1000):0;
+    }
+    maxFlux=Math.max(maxFlux,k*Math.hypot(gradient[3*i],gradient[3*i+1],gradient[3*i+2]));
+  }
+  return {gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
     count:N,mean,min:minimum,max:run.x[peak],peak,input,baseW,airW,balance:input-baseW-airW,contacts:A.contact.length,
     boreGrowthMm:bc.bore*materials[bc.material][3]*(mean-bc.ambient),hotFaces:A.hotFaces,sinkFaces:A.sinkFaces};
 }
