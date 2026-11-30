@@ -106,6 +106,15 @@ $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
  const logs=result.history.map(x=>Math.log10(Math.max(x,1e-16))),high=Math.max(...logs),low=Math.min(...logs);
  line.setAttribute('points',logs.map((v,i)=>(6+308*i/Math.max(1,logs.length-1))+','+(6+88*(high-v)/(high-low||1))).join(' '));
  line.setAttribute('fill','none');line.setAttribute('stroke','#c9a15b');line.setAttribute('stroke-width','1.5');chart.append(line);
+ chart.setAttribute('viewBox','-42 -10 375 137');
+ for(const [x,y,t] of [[-38,10,Math.pow(10,high).toExponential(0)],[-38,91,Math.pow(10,low).toExponential(0)],[6,110,'0'],[275,110,String(logs.length-1)],[115,119,'Iteration']]){
+   const tick=document.createElementNS(chart.namespaceURI,'text');tick.setAttribute('x',x);tick.setAttribute('y',y);tick.setAttribute('fill','currentColor');tick.setAttribute('font-size','10');tick.textContent=t;chart.append(tick);
+ }
+ if(result.input>0&&result.baseW>=0&&result.airW>=0){
+   const fraction=Math.max(0,Math.min(100,100*result.baseW/result.input));
+   const bar=document.createElement('div');bar.className='heat-bar';bar.style.background='linear-gradient(to right,#c9a15b '+fraction+'%,#5fd3e0 '+fraction+'%)';
+   const label=document.createElement('p');label.textContent='Heat out · pads '+fmt(fraction,1)+'% / air '+fmt(100-fraction,1)+'%';$('results').append(label,bar);
+ }
  const caption=document.createElement('p');caption.textContent='PCG convergence · log relative residual vs iteration';$('results').append(caption,chart);
  $('instant').hidden=false;$('timeline').hidden=!result.frames.length;showField();
 })};

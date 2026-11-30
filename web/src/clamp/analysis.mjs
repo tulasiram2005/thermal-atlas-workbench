@@ -211,7 +211,7 @@ export function study(mesh,n,bc,transient=false){
     }
     maxFlux=Math.max(maxFlux,k*Math.hypot(gradient[3*i],gradient[3*i+1],gradient[3*i+2]));
   }
-  return {boltConductance:A.boltG,boundaryAreas:A.areas,gridShift:grid.shift,gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
+  return {boltConductance:A.boltG,boundaryAreas:A.areas,gridShift:grid.shift,gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n:grid.n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
     count:N,mean,min:minimum,max:run.x[peak],peak,input,baseW,airW,balance:input-baseW-airW,contacts:A.contact.length,
     boreGrowthMm:bc.bore*materials[bc.material][3]*(mean-bc.ambient),hotFaces:A.hotFaces,sinkFaces:A.sinkFaces};
 }

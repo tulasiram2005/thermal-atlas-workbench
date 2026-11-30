@@ -29,5 +29,10 @@ export async function mountSurrogate(host,confirm,eligible){
     }catch(e){if(id===generation)check.textContent=e.message}
     finally{button.disabled=!eligible()}
   };
-  draw();return draw;
+  const points=await (await fetch('/data/parity.json')).json();
+  const heats=points.flatMap(p=>[p.actual[1],p.predicted[1]]),lo=Math.floor(Math.min(...heats)),hi=Math.ceil(Math.max(...heats));
+  const scale=x=>38+160*(x-lo)/(hi-lo);
+  const parity=document.createElement('details'),r=model.metrics[1];
+  parity.innerHTML='<summary>Held-out parity · pad heat</summary><svg role="img" aria-label="Predicted versus solved pad heat (watts)" viewBox="0 0 240 220" width="240"><path d="M38 182L198 22" stroke="#8c9099"/>'+points.map(p=>'<circle r="2" fill="#c9a15b" cx="'+scale(p.actual[1])+'" cy="'+(220-scale(p.predicted[1]))+'"/>').join('')+'<g fill="currentColor" font-size="10"><text x="2" y="15">Prediction (W)</text><text x="35" y="197">'+lo+'</text><text x="190" y="197">'+hi+'</text><text x="80" y="214">Full solve (W)</text></g></svg><p>R² '+r.r2.toFixed(4)+' · mean absolute error '+r.mae.toFixed(3)+' W · maximum '+r.max.toFixed(3)+' W.</p>';
+  host.append(parity);draw();return draw;
 }
