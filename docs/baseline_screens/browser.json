@@ -1,0 +1,19 @@
+{
+  "layouts": [
+    360,
+    768,
+    1280,
+    1920
+  ],
+  "errors": [],
+  "external": [],
+  "checks": [
+    "Surface comparison",
+    "50-grid solve",
+    "Transient keyboard scrub",
+    "Drawing sheet",
+    "JSON download",
+    "Stale result invalidation"
+  ],
+  "axe": []
+}
