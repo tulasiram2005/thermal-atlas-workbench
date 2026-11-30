@@ -22,8 +22,8 @@ $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania
 <section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Underside','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
 <div class="cut">${select('axis','Section axis',['Y','X','Z'])}${range('slice','Cut position',0,100,100,1,'%')}</div><p id="probe">Select two points on the part to measure their separation.</p>
-<div id="legend"></div><details class="assembly"><summary>Assembly inspection</summary><label><input type="checkbox" id="shaft"> Show shaft</label><label><input type="checkbox" id="screw"> Show M8 screw and washer</label><label><input type="checkbox" id="explode"> Separate fasteners</label><p>Illustrative assembly. The tapped lug receives the screw. Preload and deformation are unmeasured.</p></details><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
-<aside aria-label="Thermal boundary conditions"><h2>Thermal study</h2><form id="setup">${select('padSet','Cooling scenario',['Four bolted pads','Single cold foot · +X/+Z','Split cooling · two +Z feet'])}${select('material','Material',Object.keys(materials))}${select('grid','Footprint grid',['26 × 26','50 × 50'])}
+<ol id="pinned" aria-label="Pinned probes"></ol><div id="legend"></div><details class="assembly"><summary>Assembly inspection</summary><label><input type="checkbox" id="shaft"> Show shaft</label><label><input type="checkbox" id="screw"> Show M8 screw and washer</label><label><input type="checkbox" id="explode"> Separate fasteners</label><p>Illustrative assembly. The tapped lug receives the screw. Preload and deformation are unmeasured.</p></details><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
+<aside aria-label="Thermal boundary conditions"><h2>Thermal study</h2><form id="setup">${select('padSet','Cooling scenario',['Four bolted pads','Single cold foot · +X/+Z','Split cooling · two +Z feet'])}${select('material','Material',Object.keys(materials))}${select('grid','Footprint grid',['26 × 26','50 × 50','4 mm pitch','3 mm pitch','2.5 mm pitch','2 mm pitch','1.5 mm pitch'])}
 ${select('source','Bore condition',['Fixed temperature','Heat flux'])}${number('hot','Bore temperature (°C)',100,25,500)}${number('flux','Bore flux (W/m²)',12000,1,1000000)}
 ${select('baseType','Mounting pads',['Contact to sink','Fixed temperature'])}${number('base','Sink temperature (°C)',20,0,150)}${number('baseH','Pad conductance (W/m²K)',1800,10,100000)}
 ${number('ambient','Air temperature (°C)',22,0,150)}${number('hAir','Air film (W/m²K)',12,1,500)}
@@ -38,10 +38,12 @@ $('padSet').addEventListener('change',()=>{if($('padSet').selectedIndex===2){$('
 let basisGeneration=0;
 let view,refreshSurrogate,previousPoint=null;
 const fmt=(v,d=2)=>Number(v).toFixed(d);
-try{view=instrument($('scene'),(point,temp)=>{
+const probeText=(point,temp,flux)=>'XYZ ('+point.map(v=>fmt(v)).join(', ')+') mm'+(temp==null?'':' · '+fmt(temp)+' °C')+(flux==null?'':' · '+fmt(flux/1000)+' kW/m²');
+try{view=instrument($('scene'),(point,temp,flux)=>{
+ const row=document.createElement('li');row.textContent=probeText(point,temp,flux);$('pinned').append(row);if($('pinned').children.length>3)$('pinned').firstChild.remove();
  const delta=previousPoint?point.map((v,i)=>v-previousPoint[i]):null;
  $('probe').textContent=`XYZ (${point.map(v=>fmt(v)).join(', ')}) mm${temp===null?'':' · '+fmt(temp)+' °C'}${delta?' · ΔXYZ '+delta.map(v=>fmt(v)).join(', ')+' mm · Distance '+fmt(Math.hypot(...delta))+' mm':''}`;previousPoint=point;
-})}catch{$('loading').textContent='WebGL unavailable. Numerical studies, drawing and exports are available.'}
+},(point,temp,flux)=>{$('probe').textContent=probeText(point,temp,flux)})}catch{$('loading').textContent='WebGL unavailable. Numerical studies, drawing and exports are available.'}
 let worker;const pending=new Map();
 let serial=0,stage=6,revision=0,timer,working=false,valid=false,metrics,result,comparison,runSettings,frame=-1,player;
 function message(s){$('status').textContent=s}
@@ -60,7 +62,7 @@ function controls(){
 }
 function table(rows){return '<dl>'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'}
 function invalidate(){
- basisGeneration++;$('instant').hidden=true;$('basisControls').replaceChildren();$('basisSummary').textContent='';$('prepareBasis').hidden=false;
+ basisGeneration++;previousPoint=null;$('pinned').replaceChildren();$('instant').hidden=true;$('basisControls').replaceChildren();$('basisSummary').textContent='';$('prepareBasis').hidden=false;
  clearInterval(player);$('kpis').replaceChildren();$('play').textContent='Play heat-up';result=null;frame=-1;$('flow').disabled=true;$('timeline').hidden=true;$('legend').textContent='';
  $('results').textContent='Run the study for the current settings.';if(['Thermal','Mesh'].includes($('mode').value))$('mode').value='Solid';view?.mode($('mode').value);controls();
 }
@@ -93,7 +95,7 @@ function showField(){if(!result)return;const values=frame<0?result.temperature:r
  $('mode').value='Thermal';view?.mode('Thermal');$('flow').disabled=frame>=0;view?.flow(result,$('flow').checked&&frame<0);$('legend').textContent=bounds?`Temperature · ${fmt(bounds[0])} — ${fmt(bounds[1])} °C · ${frame<0?'steady':frame*5+' s'}`:'';
 }
 $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
- runSettings={bc:bc(),n:parseInt($('grid').value),transient:$('transient').checked};result=await request('solve',runSettings);frame=-1;
+ runSettings={bc:{...bc(),...($('grid').selectedIndex>=2?{pitch:Number($('grid').value.split(' ')[0])}:{})},n:$('grid').selectedIndex>=2?50:parseInt($('grid').value),transient:$('transient').checked};result=await request('solve',runSettings);frame=-1;
  $('results').innerHTML=table([['Active cells',result.count.toLocaleString()],['Pitch',fmt(result.h)+' mm'],['Temperature range',fmt(result.min)+' – '+fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Bore input',fmt(result.input)+' W'],['Pad removal',fmt(result.baseW)+' W'],['Air removal',fmt(result.airW)+' W'],['Imbalance',result.balance.toExponential(2)+' W'],['True relative residual',result.residual.toExponential(2)],['PCG iterations',result.history.length-1],['Slit contact links',result.contacts],['Peak reconstructed flux',fmt(result.maxFlux/1000)+' kW/m²'],['Peak gradient',fmt(result.maxFlux/result.conductivity)+' K/m'],['Detached voxels excluded',result.discarded],['Hot cell centre',result.cells[result.peak].map(v=>fmt((v+.5)*result.h)).join(', ')+' mm'],['Free bore growth',fmt(result.boreGrowthMm,3)+' mm']]);
  $('results').insertAdjacentHTML('beforeend',table([['Steel bolt bridge',fmt(result.boltConductance,4)+' W/K'],...Object.entries(result.boundaryAreas).map(([key,a])=>[key+' · CAD / voxel (mm²)',fmt(a.exactMm2,1)+' / '+fmt(a.voxelMm2,1)+' · ×'+fmt(a.scale,3)])]));
  const kpis=[['Peak',fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Pad share',fmt(100*result.baseW/result.input,1)+' %'],['Residual',result.residual.toExponential(1)],['Pitch',fmt(result.h)+' mm']];
@@ -121,7 +123,7 @@ document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('
 $('tree').onclick=e=>{const btn=e.target.closest('button');if(btn){stopReplay();stageTo(+btn.dataset.stage)}};
 for(const key of Object.keys(params()))$(key).oninput=rebuild;$('pose').onchange=()=>view?.pose($('pose').value);$('wire').onchange=()=>view?.wire($('wire').checked);$('zup').onchange=()=>view?.up($('zup').checked);
 $('spin').onchange=()=>view?.spin($('spin').selectedIndex);$('slice').oninput=$('axis').onchange=()=>view?.section($('axis').value,value('slice')/100);
-$('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if((m==='Thermal'||m==='Mesh')&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value)};
+$('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if((m==='Thermal'||m==='Mesh')&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value);if(['Solid','X-ray'].includes($('mode').value))$('legend').textContent=''};
 $('flow').onchange=()=>{if(result)view?.flow(result,$('flow').checked&&frame<0)};
 $('autoRange').onchange=$('inferno').onchange=()=>{if(result)showField()};$('time').oninput=()=>{frame=value('time')/5;showField()};
 $('play').onclick=()=>{if($('play').textContent==='Pause'){clearInterval(player);$('play').textContent='Play heat-up';return}$('play').textContent='Pause';player=setInterval(()=>{frame=(frame+1)%result.frames.length;$('time').value=String(frame*5);$('timeValue').textContent=frame*5+' s';showField()},450)};

@@ -13,7 +13,7 @@ export function colour(v,inferno){
  const u=t*(ramp.length-1),i=Math.min(Math.floor(u),ramp.length-2);
  return ramp[i].clone().lerp(ramp[i+1],u-i);
 }
-export function instrument(host,onPick){
+export function instrument(host,onPick,onHover){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;renderer.setClearColor(0x101216);host.append(renderer.domElement);
@@ -107,12 +107,29 @@ export function instrument(host,onPick){
    particles.geometry.attributes.position.needsUpdate=true;
  }
  let down;renderer.domElement.addEventListener('pointerdown',e=>{lastTouch=performance.now();down=[e.clientX,e.clientY]});
- renderer.domElement.addEventListener('pointerup',e=>{
-   if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4||!part)return;
-   const b=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
-   const obj=field?.visible?field:part,hit=ray.intersectObject(obj).find(h=>!obj.material.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
-   if(hit)onPick(hit.point.toArray(),obj===field?values[hit.instanceId]:mode==='Thermal'?surfaceT[hit.face.a]:null);
- });
+ function probe(e,pin){
+   if(!part)return;
+   const b=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
+   ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
+   const obj=field?.visible?field:part;
+   const hit=ray.intersectObject(obj).find(h=>!obj.material.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
+   if(!hit)return;
+   let temp=null,flux=null;
+   if(obj===field){temp=values[hit.instanceId]}
+   else if(mode==='Thermal'&&surfaceT){
+     const face=[hit.face.a,hit.face.b,hit.face.c],pos=part.geometry.attributes.position;
+     const bary=T.Triangle.getBarycoord(hit.point,...face.map(i=>new T.Vector3().fromBufferAttribute(pos,i)),new T.Vector3()).toArray();
+     temp=face.reduce((v,j,k)=>v+bary[k]*surfaceT[j],0);
+   }
+   if(temp!==null && result && values===result.temperature){
+     const p=hit.point.toArray().map(v=>Math.floor(v/result.h)),i=obj===field?hit.instanceId:cellLookup.get(p[0]+result.n*(p[1]+result.ny*p[2]));
+     if(i!==undefined)flux=result.conductivity*Math.hypot(...result.gradient.subarray(3*i,3*i+3));
+   }
+   (pin?onPick:onHover)?.(hit.point.toArray(),temp,flux);
+ }
+ let lastHover=0;
+ renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons||field?.visible||performance.now()-lastHover<80)return;lastHover=performance.now();probe(e,false)});
+ renderer.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<=4)probe(e,true);down=null});
  const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pose('Iso')}});resize.observe(host);
  let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>8000;orbit.autoRotateSpeed=spin;const moved=orbit.update();if(dirty||moved||particles?.visible){disc.visible=camera.position.y>=0;scaleMarks.visible=disc.visible;renderer.render(scene,camera);dirty=false}});
  return {hardware:settings=>{hardware.set(settings);dirty=true},model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section();dirty=true},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
