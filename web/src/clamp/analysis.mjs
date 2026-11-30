@@ -81,6 +81,7 @@ export function assemble(grid,bc){
   const [k,rho,cp]=materials[bc.material],g=k*m;
   const diag=new Float64Array(N),rhs=new Float64Array(N),hot=new Float64Array(N),sink=new Float64Array(N),air=new Float64Array(N),source=new Float64Array(N);
   const links=new Int32Array(N*6).fill(-1),contact=[],lookup=(x,y,z)=>x<0||y<0||z<0||x>=n||y>=ny||z>=n?-1:ids[x+n*(y+ny*z)];
+  const feet=bc.singlePad?[92]:[12,92];
   const film=c=>area/(1/c+m/(2*k));
   let hotFaces=0,sinkFaces=0;
   for(const [i,[x,y,z]] of cells.entries()){
@@ -103,7 +104,7 @@ export function assemble(grid,bc){
       }
       if(rr<bc.bore/2&&rad>=bc.bore/2-.15&&rr<rad){
         hotFaces++;if(bc.fluxMode)source[i]+=bc.flux*area;else hot[i]+=2*g;
-      }else if(dy===-1&&y===0&&[12,92].some(a=>[12,92].some(b=>Math.hypot(X-a,Z-b)<12))){
+      }else if(dy===-1&&y===0&&feet.some(a=>feet.some(b=>Math.hypot(X-a,Z-b)<12))){
         sinkFaces++;sink[i]+=bc.fixedBase?2*g:film(bc.baseH);
       }else air[i]+=film(bc.hAir);
     }

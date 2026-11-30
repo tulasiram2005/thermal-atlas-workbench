@@ -27,7 +27,7 @@ try{
  await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
  const download=page.waitForEvent('download');await page.click('#JSON');assert((await download).suggestedFilename().endsWith('.json'));
  await page.setViewportSize({width:1440,height:900});await fs.mkdir('../results/clamp',{recursive:true});await page.screenshot({path:'../results/clamp/thermal.png',fullPage:true});
- await page.selectOption('#mode','Solid');await page.screenshot({path:'../results/clamp/solid.png'});
+ await page.selectOption('#mode','Solid');await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'../results/clamp/solid.png'});
  await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
  report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
  await page.evaluate(await fs.readFile('node_modules/axe-core/axe.min.js','utf8'));report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));

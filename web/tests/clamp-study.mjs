@@ -17,6 +17,12 @@ for(let i=0;i<N;i++){if(i)links[6*i]=i-1;if(i+1<N)links[6*i+1]=i+1}
 const slab=pcg({diag:[3,2,2,2,3],links,g:1,contact:[]},[200,0,0,0,40],new Float64Array(N));
 const error=Math.max(...slab.x.map((t,i)=>Math.abs(t-(100-(i+.5)*16))));
 assert(error<1e-9);
-const result={metrics,deviation,slabMaxErrorC:error,cases};
+const singlePad=[];
+for(const tight of [false,true]){
+ const r=study(mesh,50,{...defaults,tight,singlePad:true});
+ assert(Math.abs(r.balance/r.input)<1e-5);
+ singlePad.push({tight,mean:r.mean,baseW:r.baseW,links:r.contacts,residual:r.residual});
+}
+const result={metrics,deviation,slabMaxErrorC:error,cases,singlePad};
 fs.writeFileSync('../docs/clamp-study.json',JSON.stringify(result,null,2)+'\n');
 console.log(cases.map(c=>[c.n,c.tight,c.count,c.max,c.baseW,c.balance,c.contacts]),deviation.p95);
