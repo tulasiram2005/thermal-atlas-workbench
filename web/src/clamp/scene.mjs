@@ -25,11 +25,11 @@ export function instrument(host,onPick){
  const rim=new T.DirectionalLight(0x9cc9d6,1);rim.position.set(60,45,-100);scene.add(rim);
  const disc=new T.Mesh(new T.CylinderGeometry(84,84,1,100),new T.MeshStandardMaterial({color:0x101216,roughness:.88}));disc.position.set(52,-.5,52);scene.add(disc);
  const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),.025,52+r*Math.sin(a))}
- const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));scene.add(new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e})));
+ const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));const scaleMarks=new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e}));scene.add(scaleMarks);
  let flowLines,particles,paths=[],flowKey,phases=[],flowOn=false;
  let weights,surfaceT,surfaceColours,errorColours,dirty=true;
  let part,field=null,mesh,mode='Solid',deviation,result,values,scale,axis='Y',clip=1,wire=false,spin=0,lastTouch=0,gradient=false;
- const poses={Iso:[1.4,1.1,1.55],Front:[0,.01,2.3],Right:[2.3,.01,0],Top:[0,2.3,.001],'Bore-down':[0,2.3,.001]};
+ const poses={Iso:[1.4,1.1,1.55],Front:[0,.01,2.3],Right:[2.3,.01,0],Underside:[0,-2.3,.001],Top:[0,2.3,.001],'Bore-down':[0,2.3,.001]};
  function pose(name){
    const half=Math.min(Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),camera.fov*Math.PI/360);
    const distance=1.12*87/Math.sin(half);
@@ -105,6 +105,6 @@ export function instrument(host,onPick){
    if(hit)onPick(hit.point.toArray(),obj===field?values[hit.instanceId]:mode==='Thermal'?surfaceT[hit.face.a]:null);
  });
  const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pose('Iso')}});resize.observe(host);
- let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>8000;orbit.autoRotateSpeed=spin;const moved=orbit.update();if(dirty||moved||particles?.visible){renderer.render(scene,camera);dirty=false}});
+ let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>8000;orbit.autoRotateSpeed=spin;const moved=orbit.update();if(dirty||moved||particles?.visible){disc.visible=camera.position.y>=0;scaleMarks.visible=disc.visible;renderer.render(scene,camera);dirty=false}});
  return {model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section();dirty=true},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
 }

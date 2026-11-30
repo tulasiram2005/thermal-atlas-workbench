@@ -9,7 +9,7 @@ import {instrument} from './scene.mjs';
 import measured from '../../../docs/stl_measurements.json';
 import evidence from '../../../docs/clamp-study.json';
 const $=id=>document.getElementById(id);
-const options=(items)=>items.map(x=>`<option>${x}</option>`).join('');
+const options=(items)=>items.map(x=>`<option value="${x}">${x}</option>`).join('');
 const select=(id,title,items)=>`<label>${title}<select id="${id}">${options(items)}</select></label>`;
 const range=(id,title,min,max,value,step,unit)=>`<label>${title}<output id="${id}Value">${value} ${unit}</output><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-unit="${unit}"></label>`;
 const number=(id,title,val,min,max)=>`<label>${title}<input id="${id}" type="number" value="${val}" min="${min}" max="${max}" required></label>`;
@@ -18,7 +18,7 @@ $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania
 <div class="bench"><aside aria-label="Geometry and features"><h2>Feature tree</h2><div id="tree">${features.map((s,i)=>`<button data-stage="${i}" aria-pressed="${i===6}"><span>0${i+1}</span>${s}</button>`).join('')}</div>
 <div class="replay"><label>Build replay<input id="sequence" type="range" min="0" max="6" value="6"></label><button id="replay">Replay features</button><button id="skip" hidden>Skip to final</button></div><h2>Dimensions</h2>${range('bore','Shaft bore',46,52,50,.5,'mm')}${range('slot','Saw cut',2,5,3,.25,'mm')}
 <small>Edits rebuild the solid.</small><div class="metrics" id="geometry"></div></aside>
-<section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Bore-down'])}</div>
+<section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Underside','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
 <div class="cut">${select('axis','Section axis',['Y','X','Z'])}${range('slice','Cut position',0,100,100,1,'%')}</div><p id="probe">Select two points on the part to measure their separation.</p>
 <div id="legend"></div><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
@@ -148,3 +148,16 @@ $('prepareBasis').onclick=()=>job('Temperature basis',async()=>{
  }
  update();
 });
+
+for(const id of ['mode','pose']){
+ const control=$(id),original=control.parentElement,group=document.createElement('div');
+ group.className='segments';group.setAttribute('role','group');group.setAttribute('aria-label',id==='mode'?'Field display':'Camera presets');
+ original.after(group);original.hidden=true;
+ for(const option of control.options){
+   const button=document.createElement('button');button.type='button';button.dataset.choice=option.value;
+   button.textContent=option.value;button.onclick=()=>{control.value=option.value;control.dispatchEvent(new Event('change'));sync()};
+   group.append(button);
+ }
+ function sync(){for(const button of group.children)button.setAttribute('aria-pressed',String(control.value===button.dataset.choice))}
+ control.addEventListener('change',sync);new MutationObserver(sync).observe($('status'),{childList:true});sync();
+}

@@ -1,0 +1,83 @@
+[
+  {
+    "scenario": "four pads",
+    "mode": "open",
+    "padW": 118.77641933088312,
+    "meanC": 93.80826010410576,
+    "maxC": 99.99532662540109,
+    "energyImbalanceW": 1.2763976542373712e-9,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "four pads",
+    "mode": "contact",
+    "padW": 118.7764207245336,
+    "meanC": 93.80828659572349,
+    "maxC": 99.99532662547523,
+    "energyImbalanceW": 7.864642270760669e-10,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "four pads",
+    "mode": "bolt and contact",
+    "padW": 118.77642085823166,
+    "meanC": 93.8083523850352,
+    "maxC": 99.99532662564751,
+    "energyImbalanceW": 7.812701596776606e-10,
+    "boltWperK": 0.06981317007977318
+  },
+  {
+    "scenario": "one foot",
+    "mode": "open",
+    "padW": 29.87109495074764,
+    "meanC": 97.77449110716184,
+    "maxC": 99.9954367427714,
+    "energyImbalanceW": -9.160103786598484e-10,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "one foot",
+    "mode": "contact",
+    "padW": 29.959375306041444,
+    "meanC": 97.77054571703788,
+    "maxC": 99.99543619883393,
+    "energyImbalanceW": -2.1973249886286794e-9,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "one foot",
+    "mode": "bolt and contact",
+    "padW": 29.959378651039707,
+    "meanC": 97.77061407097024,
+    "maxC": 99.99543619724088,
+    "energyImbalanceW": -4.704929779109079e-10,
+    "boltWperK": 0.06981317007977318
+  },
+  {
+    "scenario": "split cooling",
+    "mode": "open",
+    "padW": 66.00012182649765,
+    "meanC": 117.54708021009571,
+    "maxC": 140.79527501515184,
+    "energyImbalanceW": -1.1227285767745343e-10,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "split cooling",
+    "mode": "contact",
+    "padW": 67.9738875819086,
+    "meanC": 113.33305965600272,
+    "maxC": 127.92893724468425,
+    "energyImbalanceW": -1.0798828498082003e-10,
+    "boltWperK": 0
+  },
+  {
+    "scenario": "split cooling",
+    "mode": "bolt and contact",
+    "padW": 67.97885553556512,
+    "meanC": 113.32064721423238,
+    "maxC": 127.88963288124792,
+    "energyImbalanceW": -9.956124813470524e-11,
+    "boltWperK": 0.06981317007977318
+  }
+]

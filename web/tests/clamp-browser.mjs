@@ -27,17 +27,27 @@ try{
  await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
  const download=page.waitForEvent('download',{timeout:120000});await page.locator('#JSON').focus();await page.keyboard.press('Enter');assert((await download).suggestedFilename().endsWith('.json'));
  await page.setViewportSize({width:1440,height:900});await fs.mkdir('../results/clamp',{recursive:true});await page.screenshot({path:'../results/clamp/thermal.png',fullPage:true});
- await page.selectOption('#mode','Solid');await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'../results/clamp/solid.png'});
+ await page.getByRole('button',{name:'Solid',exact:true}).click();await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'../results/clamp/solid.png'});
  for (const [width, height] of [[1440,900],[390,844]]) {
    await page.setViewportSize({width,height});
    for (const [name,mode,cut] of [['solid','Solid',100],['thermal','Thermal',100],['deviation','Deviation',100],['section','Thermal',50]]) {
-     await page.selectOption('#mode',mode);
+     await page.getByRole('button',{name:mode,exact:true}).click();
      await page.locator('#slice').evaluate((slider,value)=>{slider.value=value;slider.dispatchEvent(new Event('input',{bubbles:true}))},String(cut));
      await page.locator('#scene').scrollIntoViewIfNeeded();
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      await page.screenshot({path:`../results/clamp/${name}-${width}.png`});
    }
  }
+ await page.getByRole('button',{name:'Underside',exact:true}).click();
+ await page.locator('#prepareBasis').click();
+ await page.waitForSelector('#basisControls input');
+ await page.locator('#basisControls input').first().focus();await page.keyboard.press('ArrowRight');
+ assert.match(await page.locator('#basisSummary').innerText(),/pads.*W/);
+ await page.getByRole('button',{name:'Confirm with solver',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#surrogate').innerText.includes('Prediction minus solve'));
+ await page.selectOption('#padSet',{index:2});await page.check('#tight');await page.check('#bolt');await page.uncheck('#transient');
+ await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('0.0698 W/K'));
+ report.checks.push('Underside inspection','Steady temperature basis','Surrogate confirmed with FVM','Split cooling with bolt bridge');
  await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
  report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
  await page.evaluate(await fs.readFile('node_modules/axe-core/axe.min.js','utf8'));report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
