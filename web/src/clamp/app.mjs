@@ -4,7 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import './clamp.css';
 import {renderEvidence} from './evidence.mjs';
 import {PARAMS,features,defaults,materials} from './params.mjs';
-import {unpack} from './nominal.mjs';
+import {unpack,unpackPoster} from './nominal.mjs';
 import {instrument} from './scene.mjs';
 import measured from '../../../docs/stl_measurements.json';
 import evidence from '../../../docs/clamp-study.json';
@@ -30,7 +30,7 @@ ${number('ambient','Air temperature (°C)',22,0,150)}${number('hAir','Air film (
 <label><input type="checkbox" id="tight"> Bridge slit with contact</label><label><input id="bolt" type="checkbox"> Add steel M8 thermal bridge</label><label><input id="corrected" type="checkbox" checked> Area-corrected boundaries</label>${number('contact','Slit conductance (W/m²K)',2500,10,100000)}
 <label><input type="checkbox" id="transient"> Include 60 s heat-up</label><button id="solve" class="primary">Run thermal study</button></form></aside></div>
 <section id="instant" hidden><h2>Temperature sensitivity</h2><p>Steady-field preview for the completed geometry and contacts. The evidence export contains the original solve.</p><button id="prepareBasis">Prepare temperature sliders</button><div id="basisControls"></div><output id="basisSummary"></output></section><div id="kpis" role="group" aria-label="Completed study"></div><p role="status" id="status"></p><section class="report"><div><h2>Thermal evidence</h2><div id="results">Run the study to inspect heat flow and the energy balance.</div></div><div><h2>Reference comparison</h2><button id="compare">Compare surfaces</button><div id="fidelity">Area-weighted sampling in both directions.</div></div></section>
-<section class="exports"><h2>Drawing and exports</h2><div>${['Drawing','STEP','STL','GLB','JSON','Print report'].map(x=>`<button id="${x.replace(' ','')}">${x}</button>`).join('')}<label><input id="inferno" type="checkbox"> Inferno palette</label><label><input id="autoRange" type="checkbox"> Auto temperature range</label></div><p><a href="/clamp/Clampforge-study.pdf">Download the nominal study (PDF)</a></p><div id="sheet"></div></section>
+<section class="exports"><h2>Drawing and exports</h2><div>${['Drawing','STEP','STL','GLB','JSON','Print report'].map(x=>`<button id="${x.replace(' ','')}">${x}</button>`).join('')}<label><input id="inferno" type="checkbox"> Inferno palette</label><label><input id="autoRange" type="checkbox"> Auto temperature range</label></div><p><a href="/clamp/Clampforge-study.pdf">Download the nominal study (PDF)</a> · <a href="/clamp/nominal-thermal.glb" download>Nominal thermal field (GLB)</a></p><div id="sheet"></div></section>
 <section class="surrogate-panel" id="surrogate" aria-label="Approximate conductance explorer"></section><section class="study-plots" aria-label="Nominal verification studies" id="studies"></section><details><summary>Mesh refinement and model limits</summary><p>ANSYS-style post-processing. Cell-centred finite volumes on the rebuilt geometry. Fixed-temperature or flux bore, selectable cooled mounting pads, convection on other exposed faces. The open slot is insulated. Tightening adds a thermal contact path with prescribed conductance; bolt preload and elastic deformation are unmeasured. Properties are nominal constants. Backward Euler uses 5 s steps.</p><p>Default open-gap study, measured on the nominal CAD reconstruction.</p><table><thead><tr><th>Cell pitch</th><th>Solid cells</th><th>Mean °C</th><th>Sink W</th></tr></thead><tbody>${evidence.cases.filter(c=>!c.tight&&[26,52,104].includes(c.n)).map(c=>`<tr><td>${c.h} mm</td><td>${c.count}</td><td>${c.mean.toFixed(2)}</td><td>${c.baseW.toFixed(2)}</td></tr>`).join('')}</tbody></table><p>Stair-stepped boundaries change the effective pad and bore area. Check mesh sensitivity before using heat rates. Free bore growth uses the mean temperature and unconstrained isotropic expansion. A small algebraic residual alone cannot establish physical accuracy.</p></details>
 <footer>Mesh by Yves Chaudron / Frank 3D · SOLIDWORKS Model Mania 2021 · <a href="https://www.printables.com/model/751541-solidworks-model-mania-2021">Reference</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>`;
 renderEvidence($('studies')).catch(e=>{$('studies').textContent=e.message});
@@ -46,7 +46,7 @@ let worker;const pending=new Map();
 let serial=0,stage=6,revision=0,timer,working=false,valid=false,metrics,result,comparison,runSettings,frame=-1,player;
 function message(s){$('status').textContent=s}
 function request(action,data={}){if(!worker){worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});worker.onmessage=receive;worker.onerror=failed}return new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});worker.postMessage({id,action,params:params(),stage,...data})})}
-const receive=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.payload)};
+const receive=({data})=>{if(data.kernelBytes){message('Geometry kernel · '+(data.kernelBytes/1e6).toFixed(1)+' MB loaded');return}const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.payload)};
 const failed=e=>{pending.forEach(p=>p.reject(Error(e.message)));pending.clear();message('The calculation worker could not load. Reload to try again.')};
 const params=()=>Object.fromEntries(['bore','slot',...dimensions.map(d=>d[0])].map(id=>[id,+$(id).value]));
 const nominalShape=()=>Object.entries(params()).every(([k,v])=>v===PARAMS[k]);
@@ -67,7 +67,7 @@ function invalidate(){
 const samples=new Map();
 const manifest=fetch('/clamp/features/manifest.json').then(r=>r.json());
 async function nominal(i){
- if(!samples.has(i))samples.set(i,fetch('/clamp/features/'+i+'.bin').then(r=>r.arrayBuffer()).then(unpack));
+ if(!samples.has(i))samples.set(i,fetch(i===6?'/clamp/nominal-thermal.glb':'/clamp/features/'+i+'.bin').then(r=>r.arrayBuffer()).then(i===6?unpackPoster:unpack));
  return {metrics:(await manifest)[i],mesh:await samples.get(i)};
 }
 let replayTimer;
@@ -166,3 +166,5 @@ for(const id of ['mode','pose']){
 
 function updateAssembly(){view?.hardware({showShaft:$('shaft').checked,showScrew:$('screw').checked,exploded:$('explode').checked,tight:$('tight').checked,bore:params().bore})}
 for(const id of ['shaft','screw','explode','tight','bore'])$(id).addEventListener('input',updateAssembly);
+
+if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('/clamp-kernel-sw.js',{scope:'/clamp.html'}).catch(()=>{});

@@ -4,7 +4,20 @@ import {setOC,drawProjection,ProjectionCamera,makeBox} from 'replicad';
 import {PARAMS} from './params.mjs';
 import {buildModel} from './model.mjs';
 import {study,readSTL,fidelity} from './analysis.mjs';
-const ready=kernel({locateFile:()=>wasm}).then(setOC);
+async function loadKernel(){
+  const response=await fetch(wasm);
+  if(!response.ok)throw Error('Geometry kernel download failed');
+  const reader=response.body.getReader(),chunks=[];let bytes=0,reported=0;
+  for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    chunks.push(value);bytes+=value.byteLength;
+    if(bytes-reported>=2e6){self.postMessage({kernelBytes:bytes});reported=bytes}
+  }
+  const binary=new Uint8Array(bytes);let offset=0;
+  for(const chunk of chunks){binary.set(chunk,offset);offset+=chunk.length}
+  setOC(await kernel({wasmBinary:binary,locateFile:()=>wasm}));
+}
+const ready=loadKernel();
 let current, mesh, reference, key;
 function drawing(shape){
   const half=shape.intersect(makeBox([-1,PARAMS.lugY,-1],[106,66,106]));
