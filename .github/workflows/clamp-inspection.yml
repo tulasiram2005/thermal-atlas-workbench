@@ -29,6 +29,7 @@ jobs:
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4173/clamp.html >/dev/null
           ./node_modules/.bin/lighthouse http://127.0.0.1:4173/clamp.html --chrome-flags="--headless --no-sandbox --enable-unsafe-swiftshader" --only-categories=accessibility,performance --output=json --output-path=../results/clamp/lighthouse.json --quiet
           node -e "const r=require('../results/clamp/lighthouse.json'); if(r.runtimeError) throw Error(r.runtimeError.message); for(const c of Object.values(r.categories)) console.log(c.title, c.score * 100)"
+          ./node_modules/.bin/lighthouse http://127.0.0.1:4173/clamp.html --preset=desktop --chrome-flags="--headless --no-sandbox --enable-unsafe-swiftshader" --only-categories=accessibility,performance --output=json --output-path=../results/clamp/lighthouse-desktop.json --quiet
       - uses: actions/upload-artifact@v4
         if: always()
         with:

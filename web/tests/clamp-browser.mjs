@@ -49,6 +49,16 @@ try{
  await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('0.0698 W/K'));
  report.checks.push('Underside inspection','Steady temperature basis','Surrogate confirmed with FVM','Split cooling with bolt bridge');
  await page.getByRole('button',{name:'Parts',exact:true}).click();await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.selectOption('#spin','Fast');
+ const frameCheck=await page.evaluate(async()=>{
+   const scene=document.getElementById('scene');
+   const sample=()=>{scene.dispatchEvent(new Event('clamp-frame-sample'));return Number(scene.dataset.painted)};
+   await new Promise(r=>setTimeout(r,8200));const a=sample(),t=performance.now();
+   await new Promise(r=>setTimeout(r,3000));
+   return {fps:(sample()-a)*1000/(performance.now()-t),firstPartMs:+scene.dataset.firstPartMs,seatErrorMm:+scene.dataset.seatErrorMm};
+ });
+ assert(frameCheck.seatErrorMm<1e-4);report.renderer={...frameCheck,environment:'Headless Chrome CI with SwiftShader, 390 px viewport'};
+ await page.emulateMedia({reducedMotion:'reduce'});
  report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
  await page.evaluate(await fs.readFile('node_modules/axe-core/axe.min.js','utf8'));report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
 }finally{await browser?.close();server.close()}
