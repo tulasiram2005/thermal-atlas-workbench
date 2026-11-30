@@ -11,3 +11,10 @@ label{font-size:13px;display:block}aside label{margin:10px 0}output,dd,td,.metri
 .study-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));border-block:1px solid var(--line)}
 .study-plots figure{margin:0;padding:20px;border-inline-end:1px solid var(--line);min-width:0}
 .study-plots figcaption{font:26px 'Instrument Serif',serif}.study-plots svg{width:100%;font-family:'IBM Plex Mono',monospace}.study-plots p{color:var(--muted);line-height:1.5;font-size:13px}
+[hidden]{display:none!important}
+.mast{padding:10px clamp(16px,3vw,54px);justify-content:flex-start;border-bottom:1px solid var(--line);gap:16px}
+.mast h1{font-size:34px;line-height:1;margin:0}.mast span,.mast small{font:12px 'IBM Plex Mono',monospace}.mast small{margin-left:auto}
+#kpis{display:flex;flex-wrap:wrap;background:#171a1f}#kpis div{flex:1;padding:12px 22px;border-right:1px solid var(--line)}#kpis small{display:block}#kpis strong{font:20px 'IBM Plex Mono',monospace;color:#ece6d8}
+.surrogate-panel{padding:24px clamp(16px,3vw,54px);border-block:1px solid var(--line)}.surrogate-panel label{display:inline-block;width:min(235px,100%);padding-right:16px}.surrogate-panel p{max-width:85ch;line-height:1.5}
+@media(min-width:1280px){.bench{grid-template-columns:clamp(220px,18vw,280px) minmax(0,1fr) clamp(265px,23vw,340px);height:max(660px,calc(100svh - 102px))}.bench>aside,.viewport{overflow:auto}.viewport{display:grid;grid-template-rows:auto minmax(260px,1fr) auto auto auto auto auto auto}.viewport #scene{min-height:260px}.bench .primary{position:sticky;bottom:0}.bench aside{scrollbar-width:thin}}
+@media(max-width:767px){.mast span,.mast small{font-size:10px}.mast h1{font-size:29px}.viewport #scene{height:57svh;flex:none}.bench{display:flex;flex-direction:column}.viewport{order:-1}}

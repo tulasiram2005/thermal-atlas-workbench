@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {interpolateInferno} from 'd3-scale-chromatic';
+import {surfaceWeights} from './interpolate.mjs';
 import {traces} from './flux.mjs';
 const ramp=['#0b1b3a','#1e4e8c','#3aa0b8','#e7e1c4','#f2b35a','#e4572e','#7a1020'].map(c=>new T.Color(c));
 export function colour(v,inferno){
@@ -13,7 +14,7 @@ export function colour(v,inferno){
 export function instrument(host,onPick){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;
- renderer.setClearColor(0x101216);host.append(renderer.domElement);
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;renderer.setClearColor(0x101216);host.append(renderer.domElement);
  renderer.domElement.setAttribute('aria-label','Clamp model. Use the camera presets and section slider for keyboard inspection.');
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.5,1200),orbit=new OrbitControls(camera,renderer.domElement);
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),environment=pmrem.fromScene(room);
@@ -21,42 +22,55 @@ export function instrument(host,onPick){
  orbit.target.set(52,21,52);orbit.enableDamping=true;orbit.minDistance=65;orbit.maxDistance=500;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const key=new T.DirectionalLight(0xfff1d3,2.8);key.position.set(-80,160,70);scene.add(key,new T.HemisphereLight(0xeaf2ff,0x58442c,1.5));
- const disc=new T.Mesh(new T.CylinderGeometry(84,84,1,100),new T.MeshStandardMaterial({color:0x25282d,roughness:.88}));disc.position.set(52,-2,52);scene.add(disc);
- const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),-1.45,52+r*Math.sin(a))}
+ const disc=new T.Mesh(new T.CylinderGeometry(84,84,1,100),new T.MeshStandardMaterial({color:0x101216,roughness:.88}));disc.position.set(52,-.5,52);scene.add(disc);
+ const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),.025,52+r*Math.sin(a))}
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));scene.add(new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e})));
  let flowLines,particles,paths=[],flowKey,phases=[],flowOn=false;
+ let weights,surfaceT,surfaceColours,errorColours,dirty=true;
  let part,field=null,mesh,mode='Solid',deviation,result,values,scale,axis='Y',clip=1,wire=false,spin=0,lastTouch=0,gradient=false;
  const poses={Iso:[1.4,1.1,1.55],Front:[0,.01,2.3],Right:[2.3,.01,0],Top:[0,2.3,.001],'Bore-down':[0,2.3,.001]};
- function pose(name){camera.position.fromArray(poses[name]).multiplyScalar(83).add(orbit.target);orbit.update()}
+ function pose(name){
+   const half=Math.min(Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),camera.fov*Math.PI/360);
+   const distance=1.12*87/Math.sin(half);
+   camera.position.fromArray(poses[name]).normalize().multiplyScalar(distance).add(orbit.target);orbit.maxDistance=Math.max(distance*1.6,500);orbit.update();dirty=true;
+ }
  function drop(obj){if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}}
  function section(){
    const limits={X:104,Y:60,Z:104},v={X:new T.Vector3(-1,0,0),Y:new T.Vector3(0,-1,0),Z:new T.Vector3(0,0,-1)};
    for(const o of [field,part,flowLines,particles])if(o)o.material.clippingPlanes=clip>=1?[]:[new T.Plane(v[axis],clip*limits[axis])];
  }
  function paint(){
-   if(!part)return;
-   part.visible=mode!=='Thermal'||!field;
+   dirty=true;if(!part)return;
+   part.visible=mode!=='Mesh'||!field;
    if(field)field.visible=!part.visible;
-   if(flowLines){flowLines.visible=flowOn&&field?.visible;particles.visible=flowLines.visible&&!reduced.matches}
+   if(flowLines){flowLines.visible=flowOn&&(mode==='Thermal'||mode==='Mesh');particles.visible=flowLines.visible&&!reduced.matches}
    part.material.wireframe=wire;
    part.material.transparent=mode==='X-ray';part.material.opacity=mode==='X-ray'?.34:1;
    const compare=mode==='Deviation'&&deviation;
-   part.material.vertexColors=Boolean(compare);part.material.color.set(compare?0xffffff:0xc9a15b);
-   part.material.metalness=compare?0:.83;part.material.needsUpdate=true;section();
+   const thermal=mode==='Thermal'&&surfaceColours;
+   if(thermal||compare)part.geometry.setAttribute('color',thermal?surfaceColours:errorColours);
+   part.material.vertexColors=Boolean(compare||thermal);part.material.color.set(compare||thermal?0xffffff:0xb38e55);
+   part.material.metalness=compare||thermal?0:.9;part.material.needsUpdate=true;section();
  }
  function model(m){
-   mesh=m;drop(flowLines);drop(particles);flowLines=null;particles=null;flowKey=null;drop(part);drop(field);field=null;result=null;deviation=null;
+   weights=null;surfaceColours=null;surfaceT=null;mesh=m;drop(flowLines);drop(particles);flowLines=null;particles=null;flowKey=null;drop(part);drop(field);field=null;result=null;deviation=null;
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(mesh.vertices,3));g.setIndex(new T.Uint32BufferAttribute(mesh.triangles,1));
    g.setAttribute('normal',new T.Float32BufferAttribute(mesh.normals,3));
-   part=new T.Mesh(g,new T.MeshPhysicalMaterial({roughness:.38,clearcoat:.1,side:T.DoubleSide}));scene.add(part);paint();
+   part=new T.Mesh(g,new T.MeshPhysicalMaterial({roughness:.42,envMapIntensity:.6,clearcoat:0,side:T.DoubleSide}));scene.add(part);paint();
  }
- function errors(data){deviation=data;const c=[];data.deviations.forEach(d=>colour(d/Math.max(data.p95,.001),true).toArray(c,c.length));part.geometry.setAttribute('color',new T.Float32BufferAttribute(c,3));paint()}
- function thermal(data,temperatures,inferno){
+ function errors(data){deviation=data;const c=[];data.deviations.forEach(d=>colour(d/Math.max(data.p95,.001),true).toArray(c,c.length));errorColours=new T.Float32BufferAttribute(c,3);paint()}
+ function thermal(data,temperatures,inferno,domain){
+   if(result!==data)weights=null;
    result=data;values=temperatures;scale=inferno;
    if(!field||field.count!==data.count){
      drop(field);field=new T.InstancedMesh(new T.BoxGeometry(data.h*.995,data.h*.995,data.h*.995),new T.MeshBasicMaterial(),data.count);scene.add(field);
    }
-   const matrix=new T.Matrix4(),min=Math.min(data.min,temperatures[0],...data.frames.map(f=>f.values[0])),max=data.max;
+   const matrix=new T.Matrix4(),min=domain[0],max=domain[1];
+   weights??=surfaceWeights(mesh.vertices,data);
+   surfaceT=weights.map(row=>row.reduce((sum,[i,w])=>sum+w*temperatures[i],0));
+   const colors=new Float32Array(surfaceT.length*3);
+   surfaceT.forEach((t,i)=>colour((t-min)/(max-min||1),inferno).toArray(colors,3*i));
+   surfaceColours=new T.BufferAttribute(colors,3);
    for(let i=0;i<data.count;i++){const [x,y,z]=data.cells[i].map(c=>(c+.5)*data.h);field.setMatrixAt(i,matrix.makeTranslation(x,y,z));field.setColorAt(i,colour((temperatures[i]-min)/(max-min||1),inferno))}
    field.instanceMatrix.needsUpdate=true;field.instanceColor.needsUpdate=true;gradient=inferno;paint();return [min,max];
  }
@@ -87,9 +101,9 @@ export function instrument(host,onPick){
    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4||!part)return;
    const b=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
    const obj=field?.visible?field:part,hit=ray.intersectObject(obj).find(h=>!obj.material.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
-   if(hit)onPick(hit.point.toArray(),obj===field?values[hit.instanceId]:null);
+   if(hit)onPick(hit.point.toArray(),obj===field?values[hit.instanceId]:mode==='Thermal'?surfaceT[hit.face.a]:null);
  });
- const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}});resize.observe(host);
- let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>1800;orbit.autoRotateSpeed=spin;orbit.update();renderer.render(scene,camera)});
- return {model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section()},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
+ const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pose('Iso')}});resize.observe(host);
+ let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>8000;orbit.autoRotateSpeed=spin;const moved=orbit.update();if(dirty||moved||particles?.visible){renderer.render(scene,camera);dirty=false}});
+ return {model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section();dirty=true},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
 }

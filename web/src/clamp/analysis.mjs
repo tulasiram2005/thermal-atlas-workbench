@@ -81,7 +81,7 @@ export {defaults} from './params.mjs';
 const dirs=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
 export function assemble(grid,bc){
   const {cells,ids,n,ny,h,shift=0}=grid,N=cells.length,m=h/1000,area=m*m;
-  const [k,rho,cp]=materials[bc.material],g=k*m;
+  const [,rho,cp]=materials[bc.material],k=bc.conductivity??materials[bc.material][0],g=k*m;
   const diag=new Float64Array(N),rhs=new Float64Array(N),hot=new Float64Array(N),sink=new Float64Array(N),air=new Float64Array(N),source=new Float64Array(N);
   const links=new Int32Array(N*6).fill(-1),contact=[],lookup=(x,y,z)=>x<0||y<0||z<0||x>=n||y>=ny||z>=n?-1:ids[x+n*(y+ny*z)];
   const feet=bc.singlePad?[92]:[12,92];

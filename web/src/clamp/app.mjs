@@ -14,11 +14,11 @@ const select=(id,title,items)=>`<label>${title}<select id="${id}">${options(item
 const range=(id,title,min,max,value,step,unit)=>`<label>${title}<output id="${id}Value">${value} ${unit}</output><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-unit="${unit}"></label>`;
 const number=(id,title,val,min,max)=>`<label>${title}<input id="${id}" type="number" value="${val}" min="${min}" max="${max}" required></label>`;
 $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania / 2021</span></header>
-<div class="mast"><div><p>Phase 1 · Part inspection</p><h1>Clampforge</h1></div><div>Split clamp flange<br><small>Dimensions in millimetres</small></div></div>
+<div class="mast"><h1>Clampforge</h1><span>MM–2021 / Split clamp flange</span><small>mm · °C · W</small></div>
 <div class="bench"><aside aria-label="Geometry and features"><h2>Feature tree</h2><div id="tree">${features.map((s,i)=>`<button data-stage="${i}" aria-pressed="${i===6}"><span>0${i+1}</span>${s}</button>`).join('')}</div>
 <div class="replay"><label>Build replay<input id="sequence" type="range" min="0" max="6" value="6"></label><button id="replay">Replay features</button><button id="skip" hidden>Skip to final</button></div><h2>Dimensions</h2>${range('bore','Shaft bore',46,52,50,.5,'mm')}${range('slot','Saw cut',2,5,3,.25,'mm')}
 <small>Edits rebuild the solid.</small><div class="metrics" id="geometry"></div></aside>
-<section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Bore-down'])}</div>
+<section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
 <div class="cut">${select('axis','Section axis',['Y','X','Z'])}${range('slice','Cut position',0,100,100,1,'%')}</div><p id="probe">Select two points on the part to measure their separation.</p>
 <div id="legend"></div><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
@@ -28,13 +28,13 @@ ${select('baseType','Mounting pads',['Contact to sink','Fixed temperature'])}${n
 ${number('ambient','Air temperature (°C)',22,0,150)}${number('hAir','Air film (W/m²K)',12,1,500)}
 <label><input type="checkbox" id="tight"> Bridge slit with contact</label><label><input id="bolt" type="checkbox"> Add steel M8 thermal bridge</label><label><input id="corrected" type="checkbox" checked> Area-corrected boundaries</label>${number('contact','Slit conductance (W/m²K)',2500,10,100000)}
 <label><input type="checkbox" id="transient"> Include 60 s heat-up</label><button id="solve" class="primary">Run thermal study</button></form></aside></div>
-<p role="status" id="status"></p><section class="report"><div><h2>Thermal evidence</h2><div id="results">Run the study to inspect heat flow and the energy balance.</div></div><div><h2>Reference comparison</h2><button id="compare">Compare surfaces</button><div id="fidelity">Area-weighted sampling in both directions.</div></div></section>
-<section class="exports"><h2>Drawing and exports</h2><div>${['Drawing','STEP','STL','GLB','JSON','Print report'].map(x=>`<button id="${x.replace(' ','')}">${x}</button>`).join('')}<label><input id="inferno" type="checkbox" checked> Inferno palette</label></div><p><a href="/clamp/Clampforge-study.pdf">Download the nominal study (PDF)</a></p><div id="sheet"></div></section>
-<section class="study-plots" aria-label="Nominal verification studies" id="studies"></section><details><summary>Mesh refinement and model limits</summary><p>ANSYS-style post-processing. Cell-centred finite volumes on the rebuilt geometry. Fixed-temperature or flux bore, selectable cooled mounting pads, convection on other exposed faces. The open slot is insulated. Tightening adds a thermal contact path with prescribed conductance; bolt preload and elastic deformation are unmeasured. Properties are nominal constants. Backward Euler uses 5 s steps.</p><p>Default open-gap study, measured on the nominal CAD reconstruction.</p><table><thead><tr><th>Cell pitch</th><th>Solid cells</th><th>Mean °C</th><th>Sink W</th></tr></thead><tbody>${evidence.cases.filter(c=>!c.tight&&[26,52,104].includes(c.n)).map(c=>`<tr><td>${c.h} mm</td><td>${c.count}</td><td>${c.mean.toFixed(2)}</td><td>${c.baseW.toFixed(2)}</td></tr>`).join('')}</tbody></table><p>Stair-stepped boundaries change the effective pad and bore area. Check mesh sensitivity before using heat rates. Free bore growth uses the mean temperature and unconstrained isotropic expansion. A small algebraic residual alone cannot establish physical accuracy.</p></details>
+<div id="kpis" aria-label="Completed study"></div><p role="status" id="status"></p><section class="report"><div><h2>Thermal evidence</h2><div id="results">Run the study to inspect heat flow and the energy balance.</div></div><div><h2>Reference comparison</h2><button id="compare">Compare surfaces</button><div id="fidelity">Area-weighted sampling in both directions.</div></div></section>
+<section class="exports"><h2>Drawing and exports</h2><div>${['Drawing','STEP','STL','GLB','JSON','Print report'].map(x=>`<button id="${x.replace(' ','')}">${x}</button>`).join('')}<label><input id="inferno" type="checkbox"> Inferno palette</label><label><input id="autoRange" type="checkbox"> Auto temperature range</label></div><p><a href="/clamp/Clampforge-study.pdf">Download the nominal study (PDF)</a></p><div id="sheet"></div></section>
+<section class="surrogate-panel" id="surrogate" aria-label="Approximate conductance explorer"></section><section class="study-plots" aria-label="Nominal verification studies" id="studies"></section><details><summary>Mesh refinement and model limits</summary><p>ANSYS-style post-processing. Cell-centred finite volumes on the rebuilt geometry. Fixed-temperature or flux bore, selectable cooled mounting pads, convection on other exposed faces. The open slot is insulated. Tightening adds a thermal contact path with prescribed conductance; bolt preload and elastic deformation are unmeasured. Properties are nominal constants. Backward Euler uses 5 s steps.</p><p>Default open-gap study, measured on the nominal CAD reconstruction.</p><table><thead><tr><th>Cell pitch</th><th>Solid cells</th><th>Mean °C</th><th>Sink W</th></tr></thead><tbody>${evidence.cases.filter(c=>!c.tight&&[26,52,104].includes(c.n)).map(c=>`<tr><td>${c.h} mm</td><td>${c.count}</td><td>${c.mean.toFixed(2)}</td><td>${c.baseW.toFixed(2)}</td></tr>`).join('')}</tbody></table><p>Stair-stepped boundaries change the effective pad and bore area. Check mesh sensitivity before using heat rates. Free bore growth uses the mean temperature and unconstrained isotropic expansion. A small algebraic residual alone cannot establish physical accuracy.</p></details>
 <footer>Mesh by Yves Chaudron / Frank 3D · SOLIDWORKS Model Mania 2021 · <a href="https://www.printables.com/model/751541-solidworks-model-mania-2021">Reference</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>`;
 renderEvidence($('studies')).catch(e=>{$('studies').textContent=e.message});
 $('padSet').addEventListener('change',()=>{if($('padSet').selectedIndex===2){$('source').selectedIndex=1;$('flux').value=12000}invalidate()});
-let view,previousPoint=null;
+let view,refreshSurrogate,previousPoint=null;
 const fmt=(v,d=2)=>Number(v).toFixed(d);
 try{view=instrument($('scene'),(point,temp)=>{
  const delta=previousPoint?point.map((v,i)=>v-previousPoint[i]):null;
@@ -53,11 +53,12 @@ function controls(){
  for(const id of ['solve','compare','STEP','STL','GLB','Drawing','Printreport','JSON'])$(id).disabled=working||!valid||(['solve','compare'].includes(id)&&stage!==6)||(id==='JSON'&&!result);
  $('bolt').disabled=!$('tight').checked;
  $('flux').disabled=!$('source').selectedIndex;$('hot').disabled=!!$('source').selectedIndex;$('baseH').disabled=!!$('baseType').selectedIndex;$('contact').disabled=!$('tight').checked;
+ for(const id of ['flux','hot','baseH','contact','bolt'])$(id).closest('label').hidden=$(id).disabled;
 }
 function table(rows){return '<dl>'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'}
 function invalidate(){
- clearInterval(player);$('play').textContent='Play heat-up';result=null;frame=-1;$('flow').disabled=true;$('timeline').hidden=true;$('legend').textContent='';
- $('results').textContent='Run the study for the current settings.';if($('mode').value==='Thermal')$('mode').value='Solid';view?.mode($('mode').value);controls();
+ clearInterval(player);$('kpis').replaceChildren();$('play').textContent='Play heat-up';result=null;frame=-1;$('flow').disabled=true;$('timeline').hidden=true;$('legend').textContent='';
+ $('results').textContent='Run the study for the current settings.';if(['Thermal','Mesh'].includes($('mode').value))$('mode').value='Solid';view?.mode($('mode').value);controls();
 }
 const samples=new Map();
 const manifest=fetch('/clamp/features/manifest.json').then(r=>r.json());
@@ -71,7 +72,7 @@ function stageTo(i){stage=i;$('sequence').value=String(i);document.querySelector
 function replay(){if(working)return;stopReplay();stageTo(0);$('skip').hidden=false;replayTimer=setInterval(()=>{if(stage===5)stopReplay();stageTo(Math.min(6,stage+1))},900)}
 $('replay').onclick=replay;$('skip').onclick=()=>{stopReplay();stageTo(6)};$('sequence').oninput=()=>{stopReplay();stageTo(+$('sequence').value)};
 async function rebuild(){
- const id=++revision;valid=false;invalidate();comparison=null;$('sheet').replaceChildren();$('fidelity').textContent='Compare the current solid with the supplied STL.';
+ const id=++revision;refreshSurrogate?.();valid=false;invalidate();comparison=null;$('sheet').replaceChildren();$('fidelity').textContent='Compare the current solid with the supplied STL.';
  clearTimeout(timer);message('Rebuilding CAD features…');
  timer=setTimeout(async()=>{try{
  const response=params().bore===50&&params().slot===3?await nominal(stage):await request('build');if(id!==revision)return;
@@ -84,13 +85,15 @@ async function job(label,fn){if(working||!valid)return;stopReplay();working=true
  document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=true);
  try{await fn();message(label+' complete.')}catch(e){message(String(e))}finally{working=false;document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=false);controls()}}
 function showField(){if(!result)return;const values=frame<0?result.temperature:result.frames[frame].values;
- const bounds=view?.thermal(result,values,$('inferno').checked);
+ const bounds=view?.thermal(result,values,$('inferno').checked,$('autoRange').checked?[values.reduce((a,b)=>Math.min(a,b),Infinity),values.reduce((a,b)=>Math.max(a,b),-Infinity)]:[20,100]);
  $('mode').value='Thermal';view?.mode('Thermal');$('flow').disabled=frame>=0;view?.flow(result,$('flow').checked&&frame<0);$('legend').textContent=bounds?`Temperature · ${fmt(bounds[0])} — ${fmt(bounds[1])} °C · ${frame<0?'steady':frame*5+' s'}`:'';
 }
 $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
  runSettings={bc:bc(),n:parseInt($('grid').value),transient:$('transient').checked};result=await request('solve',runSettings);frame=-1;
  $('results').innerHTML=table([['Active cells',result.count.toLocaleString()],['Pitch',fmt(result.h)+' mm'],['Temperature range',fmt(result.min)+' – '+fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Bore input',fmt(result.input)+' W'],['Pad removal',fmt(result.baseW)+' W'],['Air removal',fmt(result.airW)+' W'],['Imbalance',result.balance.toExponential(2)+' W'],['True relative residual',result.residual.toExponential(2)],['PCG iterations',result.history.length-1],['Slit contact links',result.contacts],['Peak reconstructed flux',fmt(result.maxFlux/1000)+' kW/m²'],['Peak gradient',fmt(result.maxFlux/result.conductivity)+' K/m'],['Detached voxels excluded',result.discarded],['Hot cell centre',result.cells[result.peak].map(v=>fmt((v+.5)*result.h)).join(', ')+' mm'],['Free bore growth',fmt(result.boreGrowthMm,3)+' mm']]);
  $('results').insertAdjacentHTML('beforeend',table([['Steel bolt bridge',fmt(result.boltConductance,4)+' W/K'],...Object.entries(result.boundaryAreas).map(([key,a])=>[key+' · CAD / voxel (mm²)',fmt(a.exactMm2,1)+' / '+fmt(a.voxelMm2,1)+' · ×'+fmt(a.scale,3)])]));
+ const kpis=[['Peak',fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Pad share',fmt(100*result.baseW/result.input,1)+' %'],['Residual',result.residual.toExponential(1)],['Pitch',fmt(result.h)+' mm']];
+ $('kpis').innerHTML=kpis.map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('');
  const chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
  chart.setAttribute('viewBox','0 0 320 100');chart.setAttribute('role','img');chart.setAttribute('aria-label','PCG relative residual on a logarithmic scale versus iteration');
  const line=document.createElementNS(chart.namespaceURI,'polyline');
@@ -114,9 +117,11 @@ document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('
 $('tree').onclick=e=>{const btn=e.target.closest('button');if(btn){stopReplay();stageTo(+btn.dataset.stage)}};
 $('bore').oninput=$('slot').oninput=rebuild;$('pose').onchange=()=>view?.pose($('pose').value);$('wire').onchange=()=>view?.wire($('wire').checked);$('zup').onchange=()=>view?.up($('zup').checked);
 $('spin').onchange=()=>view?.spin($('spin').selectedIndex);$('slice').oninput=$('axis').onchange=()=>view?.section($('axis').value,value('slice')/100);
-$('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if(m==='Thermal'&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value)};
+$('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if((m==='Thermal'||m==='Mesh')&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value)};
 $('flow').onchange=()=>{if(result)view?.flow(result,$('flow').checked&&frame<0)};
-$('inferno').onchange=()=>{if(result)showField()};$('time').oninput=()=>{frame=value('time')/5;showField()};
+$('autoRange').onchange=$('inferno').onchange=()=>{if(result)showField()};$('time').oninput=()=>{frame=value('time')/5;showField()};
 $('play').onclick=()=>{if($('play').textContent==='Pause'){clearInterval(player);$('play').textContent='Play heat-up';return}$('play').textContent='Pause';player=setInterval(()=>{frame=(frame+1)%result.frames.length;$('time').value=String(frame*5);$('timeValue').textContent=frame*5+' s';showField()},450)};
 $('steady').onclick=()=>{clearInterval(player);$('play').textContent='Play heat-up';frame=-1;showField()};
-$('grid').selectedIndex=1;if(view&&!matchMedia('(prefers-reduced-motion: reduce)').matches)replay();else rebuild();
+$('grid').selectedIndex=1;if(view&&!matchMedia('(prefers-reduced-motion: reduce)').matches){$('spin').selectedIndex=1;view.spin(1);if(!sessionStorage.getItem('clamp-intro')){sessionStorage.setItem('clamp-intro','1');replay()}else rebuild()}else rebuild();
+
+import('./surrogate-panel.mjs').then(({mountSurrogate})=>mountSurrogate($('surrogate'),([conductivity,hAir,baseH,contact])=>request('solve',{n:50,bc:{...defaults,conductivity,hAir,baseH,contact,pitch:2.5,corrected:true,tight:true,fluxMode:true,splitCooling:true}}),()=>stage===6&&params().bore===50&&params().slot===3)).then(fn=>{refreshSurrogate=fn}).catch(e=>{$('surrogate').textContent=e.message});
