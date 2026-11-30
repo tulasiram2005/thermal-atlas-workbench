@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {study,defaults,readSTL,fidelity,pcg} from '../src/clamp/analysis.mjs';
 const {mesh,metrics}=JSON.parse(fs.readFileSync(process.argv[2]??'/tmp/thermal-clamp-mesh.json'));
+const boundaries={corrected:true,boundaryAreas:metrics.boundaryAreas};
 const buf=fs.readFileSync('public/clamp/phase-1.stl');
 const ref=readSTL(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));
 const {deviations,...deviation}=fidelity(mesh,ref);
 const cases=[];
 for(const [n,tight] of [[26,false],[50,false],[50,true],[52,false],[104,false]]){
- const {cells,history,temperature,frames,gradient,...summary}=study(mesh,n,{...defaults,tight});
+ const {cells,history,temperature,frames,gradient,...summary}=study(mesh,n,{...defaults,...boundaries,tight});
  assert(Math.abs(summary.balance/summary.input)<1e-5);assert(summary.min>=19.999&&summary.max<=100.001);
  cases.push({tight,...summary});
 }
@@ -19,7 +20,7 @@ const error=Math.max(...slab.x.map((t,i)=>Math.abs(t-(100-(i+.5)*16))));
 assert(error<1e-9);
 const singlePad=[];
 for(const tight of [false,true]){
- const r=study(mesh,50,{...defaults,tight,singlePad:true});
+ const r=study(mesh,50,{...defaults,...boundaries,tight,singlePad:true});
  assert(Math.abs(r.balance/r.input)<1e-5);
  singlePad.push({tight,mean:r.mean,baseW:r.baseW,links:r.contacts,residual:r.residual});
 }

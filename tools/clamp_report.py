@@ -48,7 +48,7 @@ for j,s in enumerate([
     f"Volume {m['volume']:,.1f} vs {ref['volume_mm3']:,.1f} mm³   |   Difference {100*(m['volume']/ref['volume_mm3']-1):+.3f}%",
     f"Mean deviation {d['mean']:.3f} mm   |   P95 {d['p95']:.3f} mm   |   Sample maximum {d['max']:.3f} mm",
     '24,000 area-weighted surface samples across both directions. The sampled maximum',
-    'is a lower bound on the continuous maximum. One 3 mm blend is suppressed.',
+    'is a lower bound on the continuous maximum. Pocket-ceiling blend radius: 1 mm.',
     'Evaluate the final heat rates with the mesh study on page 2.']):
     text(42,239-19*j,s)
 footer();c.showPage()
@@ -56,7 +56,7 @@ page(2,'Thermal evidence')
 text(42,704,'Steady heat conduction in Al 6061-T6. Bore fixed at 100 °C. Sink fixed at 20 °C behind')
 text(42,684,'a pad conductance of 1,800 W/(m² K). Ambient 22 °C and air film 12 W/(m² K).')
 rows=report['cases'];a=next(r for r in rows if r['n']==50 and not r['tight']);b=next(r for r in rows if r['n']==50 and r['tight'])
-text(42,635,'Grid sensitivity, open slit',16,True)
+text(42,635,'Grid sensitivity, area-corrected open slit',16,True)
 for i,s in enumerate(['Pitch (mm)','Active cells','Mean (°C)','Pad heat (W)','Air heat (W)']):text(42+102*i,605,s,10,True)
 for j,r in enumerate(v for v in rows if not v['tight']):
     for i,v in enumerate([f"{r['h']:.2f}",f"{r['count']:,}",f"{r['mean']:.3f}",f"{r['baseW']:.3f}",f"{r['airW']:.3f}"]):text(42+102*i,578-26*j,v)

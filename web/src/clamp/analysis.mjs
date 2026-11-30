@@ -4,7 +4,7 @@ import {MeshBVH} from 'three-mesh-bvh';
 export function surface(mesh){
   const g=new BufferGeometry();
   g.setAttribute('position',new Float32BufferAttribute(mesh.vertices,3));
-  if(mesh.triangles)g.setIndex(mesh.triangles);
+  if(mesh.triangles)g.setIndex(Array.from(mesh.triangles));
   return {g,bvh:new MeshBVH(g)};
 }
 export function fidelity(replica,reference,count=12000){
@@ -38,17 +38,20 @@ export function readSTL(buffer){
   for(let i=0;i<count;i++)for(let j=0;j<9;j++)vertices[i*9+j]=d.getFloat32(96+i*50+j*4,true);
   return {vertices};
 }
-export function voxelize(mesh,n){
+export function voxelize(mesh,n,settings={}){
   if(!Number.isInteger(n)||n<10||n>104)throw Error('Unsupported grid');
-  const {bvh}=surface(mesh), h=104/n,ny=Math.ceil(60/h), ids=new Int32Array(n*ny*n).fill(-1);
+  const h=settings.pitch??104/n, shift=settings.shift??0;
+  if(!(h>=1 && h<=10 && shift>=0 && shift<1))throw Error("Unsupported mesh pitch or shift");
+  n=Math.ceil(104/h+shift);
+  const {bvh}=surface(mesh), ny=Math.ceil(60/h+shift), ids=new Int32Array(n*ny*n).fill(-1);
   const addr=(x,y,z)=>x+n*(y+ny*z),cells=[];
   const ray=new Ray(new Vector3(),new Vector3(0,0,1));
   for(let y=0;y<ny;y++)for(let x=0;x<n;x++){
-    ray.origin.set((x+.5)*h+1e-7,(y+.5)*h+2e-7,-2);
+    ray.origin.set((x+.5-shift)*h+1e-7,(y+.5-shift)*h+2e-7,-2);
     const hits=bvh.raycast(ray,DoubleSide).map(v=>v.point.z).sort((a,b)=>a-b);
     const cuts=hits.filter((v,i)=>!i||v-hits[i-1]>1e-5);
     if(cuts.length%2)throw Error('Surface ray has an unmatched crossing');
-    for(let z=0;z<n;z++)if(cuts.filter(v=>v<(z+.5)*h).length%2){
+    for(let z=0;z<n;z++)if(cuts.filter(v=>v<(z+.5-shift)*h).length%2){
       ids[addr(x,y,z)]=cells.length;cells.push([x,y,z]);
     }
   }
@@ -69,7 +72,7 @@ export function voxelize(mesh,n){
   if(!groups.length)throw Error('No occupied cells');
   const kept=groups.sort((a,b)=>b.length-a.length)[0].sort((a,b)=>a-b).map(i=>cells[i]);
   ids.fill(-1);kept.forEach(([x,y,z],i)=>{ids[addr(x,y,z)]=i});
-  return {ids,cells:kept,n,ny,h,discarded:cells.length-kept.length};
+  return {shift,ids,cells:kept,n,ny,h,discarded:cells.length-kept.length};
 }
 // Nominal constant room-temperature properties for illustrative sensitivity studies.
 // [conductivity W/(m K), density kg/m³, heat capacity J/(kg K), expansion 1/K]
@@ -77,26 +80,27 @@ import {materials} from './params.mjs';
 export {defaults} from './params.mjs';
 const dirs=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
 export function assemble(grid,bc){
-  const {cells,ids,n,ny,h}=grid,N=cells.length,m=h/1000,area=m*m;
+  const {cells,ids,n,ny,h,shift=0}=grid,N=cells.length,m=h/1000,area=m*m;
   const [k,rho,cp]=materials[bc.material],g=k*m;
   const diag=new Float64Array(N),rhs=new Float64Array(N),hot=new Float64Array(N),sink=new Float64Array(N),air=new Float64Array(N),source=new Float64Array(N);
   const links=new Int32Array(N*6).fill(-1),contact=[],lookup=(x,y,z)=>x<0||y<0||z<0||x>=n||y>=ny||z>=n?-1:ids[x+n*(y+ny*z)];
   const feet=bc.singlePad?[92]:[12,92];
   const film=c=>area/(1/c+m/(2*k));
-  let hotFaces=0,sinkFaces=0;
+  let hotFaces=0,sinkFaces=0,freeFaces=0,slitFaces=0;
   for(const [i,[x,y,z]] of cells.entries()){
     for(let face=0;face<6;face++){
       const [dx,dy,dz]=dirs[face],j=lookup(x+dx,y+dy,z+dz);
-      const crossesSlot=dz!==0 && (x+.5)*h>52 && ((z+.5)*h-52)*((z+dz+.5)*h-52)<0;
+      const crossesSlot=dz!==0 && (x+.5-shift)*h>52 && ((z+.5-shift)*h-52)*((z+dz+.5-shift)*h-52)<0;
       if(j>=0&&!crossesSlot){links[6*i+face]=j;diag[i]+=g;continue}
-      const X=(x+.5)*h,Z=(z+.5)*h,rad=Math.hypot(X-52,Z-52);
+      const X=(x+.5-shift)*h,Z=(z+.5-shift)*h,rad=Math.hypot(X-52,Z-52);
       const rr=Math.hypot(X+dx*h-52,Z+dz*h-52);
       const slit=dz&&X>52&&Math.abs(Z-52)<bc.slot/2+1.1*h&&dz*(Z-52)<0&&rad>=bc.bore/2;
       if(slit){
+        slitFaces++;
         if(bc.tight&&dz===1){
           let zz=z+1;while(zz<n&&lookup(x,y,zz)<0&&(zz-z)*h<=bc.slot+2*h)zz++;
           const q=lookup(x,y,zz);
-          if(q>=0&&Math.abs((zz+.5)*h-52)<=bc.slot/2+1.1*h){
+          if(q>=0&&Math.abs((zz+.5-shift)*h-52)<=bc.slot/2+1.1*h){
             const conduct=area/(1/bc.contact+m/k);contact.push([i,q,conduct]);diag[i]+=conduct;diag[q]+=conduct;
           }
         }
@@ -104,14 +108,56 @@ export function assemble(grid,bc){
       }
       if(rr<bc.bore/2&&rad>=bc.bore/2-.15&&rr<rad){
         hotFaces++;if(bc.fluxMode)source[i]+=bc.flux*area;else hot[i]+=2*g;
-      }else if(dy===-1&&y===0&&feet.some(a=>feet.some(b=>Math.hypot(X-a,Z-b)<12))){
+      }else if(dy===-1&&(y+.5-shift)*h<h&&feet.some(a=>(bc.splitCooling?[92]:feet).some(b=>Math.hypot(X-a,Z-b)<12))){
         sinkFaces++;sink[i]+=bc.fixedBase?2*g:film(bc.baseH);
-      }else air[i]+=film(bc.hAir);
+      }else {freeFaces++;air[i]+=film(bc.hAir)}
     }
+  }
+  const raw={bore:hotFaces*h*h,pad:sinkFaces*h*h,free:freeFaces*h*h,slit:slitFaces*h*h};
+  const areas={};
+  if(bc.boundaryAreas){
+    const a=bc.boundaryAreas,pad=a.pad*(bc.singlePad?1:bc.splitCooling?2:4);
+    const exact={bore:a.bore,pad,slit:a.slit,free:a.total-a.bore-pad-a.slit};
+    for(const key of Object.keys(raw)){
+      if(!(raw[key]>0 && exact[key]>0))throw Error('Unresolved boundary: '+key);
+      areas[key]={exactMm2:exact[key],voxelMm2:raw[key],scale:exact[key]/raw[key]};
+    }
+  }
+  if(bc.corrected && !areas.bore)throw Error('Area correction requires CAD measurements');
+  if(bc.corrected){
+    for(let i=0;i<N;i++){
+      hot[i]*=areas.bore.scale;source[i]*=areas.bore.scale;
+      sink[i]*=areas.pad.scale;air[i]*=areas.free.scale;
+    }
+    for(const link of contact){
+      const delta=link[2]*(areas.slit.scale-1);
+      diag[link[0]]+=delta;diag[link[1]]+=delta;link[2]+=delta;
+    }
+  }
+  // A two-terminal link joins the closest occupied cells to the steel bolt seats.
+  // Its resistance models axial shank conduction only; it excludes preload and contact resistance.
+  let boltG=0;
+  if(bc.bolt){
+    const seats=[34,70].map(zSeat=>{
+      let best=-1,dist=Infinity;
+      cells.forEach(([x,y,z],i)=>{
+        const X=(x+.5-shift)*h,Y=(y+.5-shift)*h,Z=(z+.5-shift)*h;
+        if((Z-52)*(zSeat-52)<=0)return;
+        const d=(X-88)**2+(Y-42)**2+(Z-zSeat)**2;
+        if(d<dist){dist=d;best=i}
+      });
+      if(best<0)throw Error('Bolt seat unresolved');
+      return best;
+    });
+    boltG=50*Math.PI*(.008/2)**2/.036;
+    contact.push([seats[0],seats[1],boltG]);
+    for(const i of seats)diag[i]+=boltG;
+  }
+  for(let i=0;i<N;i++){
     diag[i]+=hot[i]+sink[i]+air[i];rhs[i]=hot[i]*bc.hot+sink[i]*bc.base+air[i]*bc.ambient+source[i];
   }
   if(!hotFaces||!sinkFaces)throw Error('Grid does not resolve the bore or mounting pads');
-  return {diag,rhs,links,hot,sink,air,source,g,contact,mass:rho*cp*m**3,hotFaces,sinkFaces};
+  return {areas,boltG,diag,rhs,links,hot,sink,air,source,g,contact,mass:rho*cp*m**3,hotFaces,sinkFaces};
 }
 const dot=(a,b)=>{let sum=0;for(let i=0;i<a.length;i++)sum+=a[i]*b[i];return sum};
 export function pcg(A,rhs,initial,storage=0,tol=1e-9){
@@ -136,8 +182,8 @@ export function pcg(A,rhs,initial,storage=0,tol=1e-9){
   return {x,history,residual};
 }
 export function study(mesh,n,bc,transient=false){
-  const grid=voxelize(mesh,n),A=assemble(grid,bc),N=A.diag.length,initial=new Float64Array(N).fill(bc.ambient);
-  const run=pcg(A,A.rhs,initial);let input=0,baseW=0,airW=0,peak=0,minimum=Infinity,mean=0;
+  const grid=voxelize(mesh,n,bc),A=assemble(grid,bc),N=A.diag.length,initial=new Float64Array(N).fill(bc.ambient);
+  const run=pcg(A,A.rhs,initial,0,1e-11);let input=0,baseW=0,airW=0,peak=0,minimum=Infinity,mean=0;
   run.x.forEach((T,i)=>{input+=A.source[i]+A.hot[i]*(bc.hot-T);baseW+=A.sink[i]*(T-bc.base);airW+=A.air[i]*(T-bc.ambient);if(T>run.x[peak])peak=i;minimum=Math.min(minimum,T);mean+=T/N});
   const frames=[];
   if(transient){
@@ -156,7 +202,7 @@ export function study(mesh,n,bc,transient=false){
     }
     maxFlux=Math.max(maxFlux,k*Math.hypot(gradient[3*i],gradient[3*i+1],gradient[3*i+2]));
   }
-  return {gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
+  return {boltConductance:A.boltG,boundaryAreas:A.areas,gridShift:grid.shift,gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
     count:N,mean,min:minimum,max:run.x[peak],peak,input,baseW,airW,balance:input-baseW-airW,contacts:A.contact.length,
     boreGrowthMm:bc.bore*materials[bc.material][3]*(mean-bc.ambient),hotFaces:A.hotFaces,sinkFaces:A.sinkFaces};
 }

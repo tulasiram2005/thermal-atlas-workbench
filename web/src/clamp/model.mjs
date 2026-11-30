@@ -15,6 +15,19 @@ function flange(p,inset,h){
   return outline(p,inset).sketchOnPlane('XY').extrude(h).rotate(-90,[0,0,0],[1,0,0]).translate([52,0,52]);
 }
 const vertical=(x,z,r,h)=>makeCylinder(r,h,[x,0,z],[0,1,0]);
+// Pads are the prescribed annular contact patches within the planar underside.
+function boundaryAreas(shape,p){
+  let bore=0,slit=0;
+  for(const face of shape.faces){
+    const [lo,hi]=face.boundingBox.bounds;
+    if(face.geomType==='CYLINDRE' && Math.abs(lo[1])<1e-4 && Math.abs(hi[1]-p.height)<1e-4)
+      bore+=measureArea(face);
+    if(face.geomType==='PLANE' && hi[2]-lo[2]<1e-4 && Math.abs(Math.abs(lo[2]-52)-p.slot/2)<1e-4)
+      slit+=measureArea(face);
+  }
+  const pad=Math.PI*(p.corner**2-(p.mount/2)**2);
+  return {bore,slit,pad,total:measureArea(shape)};
+}
 export function buildModel(overrides={},stage=6){
   const p={...PARAMS,...overrides}, warnings=[];
   if(!(p.bore>=46&&p.bore<=52&&p.slot>=2&&p.slot<=5))throw Error('Parameters outside the verified modelling range.');
@@ -28,7 +41,7 @@ export function buildModel(overrides={},stage=6){
     for(const [x,z] of mounts)recess=recess.cut(vertical(x,z,p.mount/2+p.wall,20));
     recess=recess.cut(vertical(52,52,p.outer/2+p.wall,20));
     recess=blend(recess,f=>f.inDirection("Y"));
-    recess=blend(recess,f=>f.inPlane('XZ',[0,15,0]));
+    recess=recess.fillet(1, f=>f.inPlane('XZ',[0,p.plate-p.wall,0]));
     s=s.cut(recess);
   }
   if(stage>=2){
@@ -52,5 +65,5 @@ export function buildModel(overrides={},stage=6){
   }
   if(stage>=6)s=s.cut(makeBox([52,-1,52-p.slot/2],[106,61,52+p.slot/2]));
   const props=measureShapeVolumeProperties(s);
-  return {shape:s,metrics:{volume:props.volume,centroid:props.centerOfMass,area:measureArea(s),bounds:s.boundingBox.bounds,warnings}};
+  return {shape:s,metrics:{boundaryAreas:stage===6?boundaryAreas(s,p):null,volume:props.volume,centroid:props.centerOfMass,area:measureArea(s),bounds:s.boundingBox.bounds,warnings}};
 }

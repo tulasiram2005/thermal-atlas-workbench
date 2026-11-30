@@ -1,0 +1,89 @@
+{
+  "innerRadiusMm": 15,
+  "outerRadiusMm": 30,
+  "lengthM": 0.06,
+  "k": 167,
+  "Ti": 100,
+  "To": 20,
+  "exactW": 7266.279779377357,
+  "rows": [
+    {
+      "pitchMm": 4,
+      "raw": {
+        "heatW": 7707.32968812199,
+        "errorPct": 6.069817322426663,
+        "iterations": 17
+      },
+      "corrected": {
+        "heatW": 7136.814401660696,
+        "errorPct": -1.7817284999691485,
+        "iterations": 17
+      }
+    },
+    {
+      "pitchMm": 3,
+      "raw": {
+        "heatW": 7511.807924289054,
+        "errorPct": 3.3790075852644375,
+        "iterations": 27
+      },
+      "corrected": {
+        "heatW": 7131.93789217416,
+        "errorPct": -1.848840001791241,
+        "iterations": 27
+      }
+    },
+    {
+      "pitchMm": 2.5,
+      "raw": {
+        "heatW": 7384.784601160853,
+        "errorPct": 1.6308871304381523,
+        "iterations": 33
+      },
+      "corrected": {
+        "heatW": 7079.70478903702,
+        "errorPct": -2.567682445559838,
+        "iterations": 33
+      }
+    },
+    {
+      "pitchMm": 2,
+      "raw": {
+        "heatW": 7161.03252098453,
+        "errorPct": -1.4484338834782062,
+        "iterations": 43
+      },
+      "corrected": {
+        "heatW": 6972.04407295306,
+        "errorPct": -4.04933081794312,
+        "iterations": 43
+      }
+    },
+    {
+      "pitchMm": 1.5,
+      "raw": {
+        "heatW": 7355.030939071629,
+        "errorPct": 1.2214112639339803,
+        "iterations": 57
+      },
+      "corrected": {
+        "heatW": 7168.589547936036,
+        "errorPct": -1.3444325625690645,
+        "iterations": 58
+      }
+    },
+    {
+      "pitchMm": 1,
+      "raw": {
+        "heatW": 7391.861911458382,
+        "errorPct": 1.7282864945201037,
+        "iterations": 84
+      },
+      "corrected": {
+        "heatW": 7265.748071744761,
+        "errorPct": -0.007317467104772657,
+        "iterations": 85
+      }
+    }
+  ]
+}

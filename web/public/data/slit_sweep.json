@@ -1,0 +1,50 @@
+[
+  {
+    "conductance": 0,
+    "meanC": 117.54708021009513,
+    "meanSlitDeltaK": 32.50724609844689,
+    "residual": 1.332535785722988e-11
+  },
+  {
+    "conductance": 250,
+    "meanC": 116.07349332585979,
+    "meanSlitDeltaK": 22.90821646975233,
+    "residual": 1.3410670121589934e-11
+  },
+  {
+    "conductance": 500,
+    "meanC": 115.25851304941538,
+    "meanSlitDeltaK": 17.75693848952268,
+    "residual": 1.2889556970845719e-11
+  },
+  {
+    "conductance": 1000,
+    "meanC": 114.36435600785632,
+    "meanSlitDeltaK": 12.32982904581471,
+    "residual": 1.2305320862486682e-11
+  },
+  {
+    "conductance": 2500,
+    "meanC": 113.3330596560027,
+    "meanSlitDeltaK": 6.56191214403544,
+    "residual": 1.242371261502676e-11
+  },
+  {
+    "conductance": 5000,
+    "meanC": 112.77630547629157,
+    "meanSlitDeltaK": 3.7872386690865905,
+    "residual": 1.1770485404777672e-11
+  },
+  {
+    "conductance": 10000,
+    "meanC": 112.41109823782985,
+    "meanSlitDeltaK": 2.1401532095437443,
+    "residual": 1.1539112169866503e-11
+  },
+  {
+    "conductance": 20000,
+    "meanC": 112.19298716696468,
+    "meanSlitDeltaK": 1.2320476605306607,
+    "residual": 1.1746308976480594e-11
+  }
+]
