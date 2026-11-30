@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const root=path.resolve('dist-demo'), report={layouts:[],errors:[],external:[],checks:[]};
 const server=createServer(async(req,res)=>{
  try{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.join(root,pathname==='/'?'index.html':pathname);
- const data=await fs.readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.json':'application/json'})[path.extname(file)]??'application/octet-stream');
+ const data=await fs.readFile(file);const cfg=JSON.parse(await fs.readFile('../vercel.json','utf8'));for(const h of cfg.headers[0].headers)res.setHeader(h.key,h.value);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.json':'application/json'})[path.extname(file)]??'application/octet-stream');
  res.end(data)}catch{res.writeHead(404).end()}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -23,12 +23,12 @@ try{
  }
  await page.evaluate(()=>new MutationObserver(()=>console.info(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true}));page.on('console',m=>{if(m.type()==='info')console.log(m.text())});await page.click('#compare');await page.waitForFunction(()=>document.querySelector('#fidelity').textContent.includes('P95'));
  await page.check('#transient');await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('True relative residual'));
- await page.focus('#time');await page.keyboard.press('ArrowLeft');await page.click('#steady');await page.click('#Drawing');
+ await page.check('#flow');await page.focus('#time');await page.keyboard.press('ArrowLeft');await page.click('#steady');await page.click('#Drawing');
  await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
  const download=page.waitForEvent('download');await page.click('#JSON');assert((await download).suggestedFilename().endsWith('.json'));
  await page.setViewportSize({width:1440,height:900});await fs.mkdir('../results/clamp',{recursive:true});await page.screenshot({path:'../results/clamp/thermal.png',fullPage:true});
  await page.selectOption('#mode','Solid');await page.screenshot({path:'../results/clamp/solid.png'});
  await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
  report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
- await page.addScriptTag({path:'node_modules/axe-core/axe.min.js'});report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
+ await page.evaluate(await fs.readFile('node_modules/axe-core/axe.min.js','utf8'));report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
 }finally{await browser?.close();server.close()}

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {interpolateInferno} from 'd3-scale-chromatic';
+import {traces} from './flux.mjs';
 const ramp=['#0b1b3a','#1e4e8c','#3aa0b8','#e7e1c4','#f2b35a','#e4572e','#7a1020'].map(c=>new T.Color(c));
 export function colour(v,inferno){
  const t=Math.max(0,Math.min(1,v));
@@ -23,18 +24,20 @@ export function instrument(host,onPick){
  const disc=new T.Mesh(new T.CylinderGeometry(84,84,1,100),new T.MeshStandardMaterial({color:0x25282d,roughness:.88}));disc.position.set(52,-2,52);scene.add(disc);
  const ticks=[];for(let i=0;i<36;i++){let a=i*Math.PI/18;for(const r of [79,i%3?81:83])ticks.push(52+r*Math.cos(a),-1.45,52+r*Math.sin(a))}
  const marks=new T.BufferGeometry();marks.setAttribute('position',new T.Float32BufferAttribute(ticks,3));scene.add(new T.LineSegments(marks,new T.LineBasicMaterial({color:0x62676e})));
+ let flowLines,particles,paths=[],flowKey,phases=[],flowOn=false;
  let part,field=null,mesh,mode='Solid',deviation,result,values,scale,axis='Y',clip=1,wire=false,spin=0,lastTouch=0,gradient=false;
  const poses={Iso:[1.4,1.1,1.55],Front:[0,.01,2.3],Right:[2.3,.01,0],Top:[0,2.3,.001],'Bore-down':[0,2.3,.001]};
  function pose(name){camera.position.fromArray(poses[name]).multiplyScalar(83).add(orbit.target);orbit.update()}
  function drop(obj){if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}}
  function section(){
    const limits={X:104,Y:60,Z:104},v={X:new T.Vector3(-1,0,0),Y:new T.Vector3(0,-1,0),Z:new T.Vector3(0,0,-1)};
-   for(const o of [field,part])if(o)o.material.clippingPlanes=clip>=1?[]:[new T.Plane(v[axis],clip*limits[axis])];
+   for(const o of [field,part,flowLines,particles])if(o)o.material.clippingPlanes=clip>=1?[]:[new T.Plane(v[axis],clip*limits[axis])];
  }
  function paint(){
    if(!part)return;
    part.visible=mode!=='Thermal'||!field;
    if(field)field.visible=!part.visible;
+   if(flowLines){flowLines.visible=flowOn&&field?.visible;particles.visible=flowLines.visible&&!reduced.matches}
    part.material.wireframe=wire;
    part.material.transparent=mode==='X-ray';part.material.opacity=mode==='X-ray'?.34:1;
    const compare=mode==='Deviation'&&deviation;
@@ -42,7 +45,7 @@ export function instrument(host,onPick){
    part.material.metalness=compare?0:.83;part.material.needsUpdate=true;section();
  }
  function model(m){
-   mesh=m;drop(part);drop(field);field=null;result=null;deviation=null;
+   mesh=m;drop(flowLines);drop(particles);flowLines=null;particles=null;flowKey=null;drop(part);drop(field);field=null;result=null;deviation=null;
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(mesh.vertices,3));g.setIndex(new T.Uint32BufferAttribute(mesh.triangles,1));
    g.setAttribute('normal',new T.Float32BufferAttribute(mesh.normals,3));
    part=new T.Mesh(g,new T.MeshPhysicalMaterial({roughness:.38,clearcoat:.1,side:T.DoubleSide}));scene.add(part);paint();
@@ -57,6 +60,28 @@ export function instrument(host,onPick){
    for(let i=0;i<data.count;i++){const [x,y,z]=data.cells[i].map(c=>(c+.5)*data.h);field.setMatrixAt(i,matrix.makeTranslation(x,y,z));field.setColorAt(i,colour((temperatures[i]-min)/(max-min||1),inferno))}
    field.instanceMatrix.needsUpdate=true;field.instanceColor.needsUpdate=true;gradient=inferno;paint();return [min,max];
  }
+ function flow(data,enabled){
+   flowOn=enabled;
+   if(enabled&&flowKey!==data){
+     drop(flowLines);drop(particles);flowKey=data;paths=traces(data);
+     const coords=[];for(const {points} of paths)for(let i=1;i<points.length;i++)coords.push(...points[i-1],...points[i]);
+     const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+     flowLines=new T.LineSegments(geometry,new T.LineBasicMaterial({color:0x59d4e0,transparent:true,opacity:.46}));scene.add(flowLines);
+     const moving=new T.BufferGeometry();moving.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(paths.length*3),3));
+     particles=new T.Points(moving,new T.PointsMaterial({color:0xffffff,size:1.3}));particles.frustumCulled=false;scene.add(particles);
+     phases=paths.map(()=>0);
+   }
+   paint();
+ }
+ function move(dt){
+   if(!particles?.visible)return;
+   paths.forEach(({points,speeds,step},j)=>{
+     const i=Math.floor(phases[j]),t=phases[j]-i;
+     particles.geometry.attributes.position.setXYZ(j,...points[i].map((v,k)=>v+(points[i+1][k]-v)*t));
+     phases[j]=(phases[j]+dt*30*speeds[i]/Math.max(1,flowKey.maxFlux)/step)%speeds.length;
+   });
+   particles.geometry.attributes.position.needsUpdate=true;
+ }
  let down;renderer.domElement.addEventListener('pointerdown',e=>{lastTouch=performance.now();down=[e.clientX,e.clientY]});
  renderer.domElement.addEventListener('pointerup',e=>{
    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4||!part)return;
@@ -65,6 +90,6 @@ export function instrument(host,onPick){
    if(hit)onPick(hit.point.toArray(),obj===field?values[hit.instanceId]:null);
  });
  const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}});resize.observe(host);
- pose('Iso');renderer.setAnimationLoop(()=>{orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>1800;orbit.autoRotateSpeed=spin;orbit.update();renderer.render(scene,camera)});
- return {model,thermal,errors,pose,section:(a,c)=>{axis=a;clip=c;section()},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
+ let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>1800;orbit.autoRotateSpeed=spin;orbit.update();renderer.render(scene,camera)});
+ return {model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section()},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
 }
