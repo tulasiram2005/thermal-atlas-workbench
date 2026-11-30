@@ -21,7 +21,7 @@ $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania
 <section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','Mesh','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Underside','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
 <div class="cut">${select('axis','Section axis',['Y','X','Z'])}${range('slice','Cut position',0,100,100,1,'%')}</div><p id="probe">Select two points on the part to measure their separation.</p>
-<div id="legend"></div><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
+<div id="legend"></div><details class="assembly"><summary>Assembly inspection</summary><label><input type="checkbox" id="shaft"> Show shaft</label><label><input type="checkbox" id="screw"> Show M8 screw and washer</label><label><input type="checkbox" id="explode"> Separate fasteners</label><p>Illustrative assembly. The tapped lug receives the screw. Preload and deformation are unmeasured.</p></details><label class="flow"><input id="flow" type="checkbox" disabled> Steady heat-flow paths</label><div id="timeline" hidden>${range('time','Heat-up time',0,60,60,5,'s')}<button id="play">Play heat-up</button><button id="steady">Steady field</button></div></section>
 <aside aria-label="Thermal boundary conditions"><h2>Thermal study</h2><form id="setup">${select('padSet','Cooling scenario',['Four bolted pads','Single cold foot · +X/+Z','Split cooling · two +Z feet'])}${select('material','Material',Object.keys(materials))}${select('grid','Footprint grid',['26 × 26','50 × 50'])}
 ${select('source','Bore condition',['Fixed temperature','Heat flux'])}${number('hot','Bore temperature (°C)',100,25,500)}${number('flux','Bore flux (W/m²)',12000,1,1000000)}
 ${select('baseType','Mounting pads',['Contact to sink','Fixed temperature'])}${number('base','Sink temperature (°C)',20,0,150)}${number('baseH','Pad conductance (W/m²K)',1800,10,100000)}
@@ -161,3 +161,6 @@ for(const id of ['mode','pose']){
  function sync(){for(const button of group.children)button.setAttribute('aria-pressed',String(control.value===button.dataset.choice))}
  control.addEventListener('change',sync);new MutationObserver(sync).observe($('status'),{childList:true});sync();
 }
+
+function updateAssembly(){view?.hardware({showShaft:$('shaft').checked,showScrew:$('screw').checked,exploded:$('explode').checked,tight:$('tight').checked,bore:params().bore})}
+for(const id of ['shaft','screw','explode','tight','bore'])$(id).addEventListener('input',updateAssembly);

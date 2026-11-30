@@ -2,6 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {interpolateInferno} from 'd3-scale-chromatic';
+import {makeHardware} from './hardware.mjs';
 import {surfaceWeights} from './interpolate.mjs';
 import {traces} from './flux.mjs';
 const ramp=['#0b1b3a','#1e4e8c','#3aa0b8','#e7e1c4','#f2b35a','#e4572e','#7a1020'].map(c=>new T.Color(c));
@@ -20,6 +21,7 @@ export function instrument(host,onPick){
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),environment=pmrem.fromScene(room);
  scene.environment=environment.texture;pmrem.dispose();room.dispose();
  orbit.target.set(52,21,52);orbit.enableDamping=true;orbit.minDistance=65;orbit.maxDistance=500;
+ const hardware=makeHardware();scene.add(hardware.shaft,hardware.screw,hardware.washer);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const key=new T.DirectionalLight(0xfff1d3,2.8);key.position.set(-80,160,70);scene.add(key,new T.HemisphereLight(0xeaf2ff,0x58442c,1.5));
  const rim=new T.DirectionalLight(0x9cc9d6,1);rim.position.set(60,45,-100);scene.add(rim);
@@ -106,5 +108,5 @@ export function instrument(host,onPick){
  });
  const resize=new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=host;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pose('Iso')}});resize.observe(host);
  let last=performance.now();pose('Iso');renderer.setAnimationLoop(now=>{move(Math.min(.05,(now-last)/1000));last=now;orbit.autoRotate=spin>0&&!reduced.matches&&performance.now()-lastTouch>8000;orbit.autoRotateSpeed=spin;const moved=orbit.update();if(dirty||moved||particles?.visible){disc.visible=camera.position.y>=0;scaleMarks.visible=disc.visible;renderer.render(scene,camera);dirty=false}});
- return {model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section();dirty=true},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
+ return {hardware:settings=>{hardware.set(settings);dirty=true},model,thermal,errors,flow,pose,section:(a,c)=>{axis=a;clip=c;section();dirty=true},mode:v=>{mode=v;paint()},wire:v=>{wire=v;paint()},spin:v=>{spin=v},up:z=>{camera.up.set(0,z?0:1,z?1:0);orbit.update()},canvas:renderer.domElement,part:()=>part};
 }
