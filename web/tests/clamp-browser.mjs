@@ -32,7 +32,7 @@ try{
    await page.setViewportSize({width,height});
    for (const [name,mode,cut] of [['solid','Solid',100],['thermal','Thermal',100],['deviation','Deviation',100],['section','Thermal',50]]) {
      await page.selectOption('#mode',mode);
-     await page.locator('#slice').fill(String(cut));
+     await page.locator('#slice').evaluate((slider,value)=>{slider.value=value;slider.dispatchEvent(new Event('input',{bubbles:true}))},String(cut));
      await page.locator('#scene').scrollIntoViewIfNeeded();
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      await page.screenshot({path:`../results/clamp/${name}-${width}.png`});
