@@ -1,13 +1,14 @@
 import kernel from 'replicad-opencascadejs';
 import wasm from 'replicad-opencascadejs/wasm?url';
 import {setOC,drawProjection,ProjectionCamera,makeBox} from 'replicad';
+import {PARAMS} from './params.mjs';
 import {buildModel} from './model.mjs';
 import {study,readSTL,fidelity} from './analysis.mjs';
 const ready=kernel({locateFile:()=>wasm}).then(setOC);
 let current, mesh, reference, key;
 function drawing(shape){
-  const half=shape.intersect(makeBox([-1,-1,-1],[105,61,52]));
-  return [['Front','XY'],['Plan','XZ'],['Right','YZ'],['Isometric',new ProjectionCamera([180,165,190],[-1,-.8,-1])],['Section A–A · z = 52 mm','XY']].map(([name,camera],i)=>{
+  const half=shape.intersect(makeBox([-1,PARAMS.lugY,-1],[106,61,106]));
+  return [['Front','XY'],['Plan','XZ'],['Right','YZ'],['Isometric',new ProjectionCamera([180,165,190],[-1,-.8,-1])],[`Section A–A · bolt axis at y = ${PARAMS.lugY} mm`,'XZ']].map(([name,camera],i)=>{
     const {visible,hidden}=drawProjection(i===4?half:shape,camera);
     return {name,box:visible.toSVGViewBox(4),lines:visible.toSVGPaths().flat(),hidden:hidden.toSVGPaths().flat()};
   });
