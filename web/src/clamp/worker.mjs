@@ -4,7 +4,7 @@ import {setOC,drawProjection,ProjectionCamera,makeBox} from 'replicad';
 import {buildModel} from './model.mjs';
 import {study,readSTL,fidelity} from './analysis.mjs';
 const ready=kernel({locateFile:()=>wasm}).then(setOC);
-let current, mesh, reference;
+let current, mesh, reference, key;
 function drawing(shape){
   const half=shape.intersect(makeBox([-1,-1,-1],[105,61,52]));
   return [['Front','XY'],['Plan','XZ'],['Right','YZ'],['Isometric',new ProjectionCamera([180,165,190],[-1,-.8,-1])],['Section A–A · z = 52 mm','XY']].map(([name,camera],i)=>{
@@ -16,11 +16,14 @@ self.onmessage=async({data})=>{
   try{
     await ready;
     let payload;
-    if(data.action==='build'){
+    const next=JSON.stringify([data.params,data.stage]);
+    if(next!==key){
       current?.shape.delete();current=buildModel(data.params,data.stage);
       mesh=current.shape.mesh({tolerance:.06,angularTolerance:.15});
-      payload={mesh,metrics:current.metrics};
-    }else if(data.action==='solve')payload=study(mesh,data.n,data.bc,data.transient);
+      key=next;
+    }
+    if(data.action==='build')payload={mesh,metrics:current.metrics};
+    else if(data.action==='solve')payload=study(mesh,data.n,data.bc,data.transient);
     else if(data.action==='fidelity'){
       reference??=readSTL(await (await fetch('/clamp/phase-1.stl')).arrayBuffer());
       payload=fidelity(mesh,reference);

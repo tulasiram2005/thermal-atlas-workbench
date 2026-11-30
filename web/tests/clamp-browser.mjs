@@ -13,15 +13,15 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
  browser=await chromium.launch({channel:process.env.CLAMP_CHROME||'chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const page=await browser.newPage();page.on('pageerror',e=>report.errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});
+ const page=await browser.newPage(); page.on('console',m=>{if(m.type()==='error')console.error(m.text())});page.on('pageerror',console.error);page.on('pageerror',e=>report.errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});
  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(base))report.external.push(r.url())});
  const base='http://127.0.0.1:'+server.address().port;
- await page.goto(base+'/clamp.html');await page.waitForFunction(()=>document.querySelector('#solve')?.disabled===false,{},{timeout:60000});
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base+'/clamp.html');await page.waitForFunction(()=>document.querySelector('#solve')?.disabled===false,{},{timeout:60000});
  for(const w of [360,768,1280,1920]){
   await page.setViewportSize({width:w,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));report.layouts.push(w);
  }
- await page.click('#compare');await page.waitForFunction(()=>document.querySelector('#fidelity').textContent.includes('P95'));
+ await page.evaluate(()=>new MutationObserver(()=>console.info(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true}));page.on('console',m=>{if(m.type()==='info')console.log(m.text())});await page.click('#compare');await page.waitForFunction(()=>document.querySelector('#fidelity').textContent.includes('P95'));
  await page.check('#transient');await page.click('#solve');await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('True relative residual'));
  await page.focus('#time');await page.keyboard.press('ArrowLeft');await page.click('#steady');await page.click('#Drawing');
  await page.waitForSelector('#sheet figure:nth-child(5)',{timeout:60000});
@@ -30,5 +30,5 @@ try{
  await page.selectOption('#mode','Solid');await page.screenshot({path:'../results/clamp/solid.png'});
  await page.locator('#slot').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('#solve').disabled);assert(await page.isDisabled('#JSON'));
  report.checks.push('Surface comparison','50-grid solve','Transient keyboard scrub','Drawing sheet','JSON download','Stale result invalidation');
- assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
+ await page.addScriptTag({path:'node_modules/axe-core/axe.min.js'});report.axe=await page.evaluate(async()=>(await window.axe.run()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));await fs.writeFile('../results/clamp/browser.json',JSON.stringify(report,null,2));assert.deepEqual(report.axe,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);console.log(JSON.stringify(report));
 }finally{await browser?.close();server.close()}

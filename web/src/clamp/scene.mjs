@@ -43,7 +43,7 @@ export function instrument(host,onPick){
  }
  function model(m){
    mesh=m;drop(part);drop(field);field=null;result=null;deviation=null;
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(mesh.vertices,3));g.setIndex(mesh.triangles);
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(mesh.vertices,3));g.setIndex(new T.Uint32BufferAttribute(mesh.triangles,1));
    g.setAttribute('normal',new T.Float32BufferAttribute(mesh.normals,3));
    part=new T.Mesh(g,new T.MeshPhysicalMaterial({roughness:.38,clearcoat:.1,side:T.DoubleSide}));scene.add(part);paint();
  }

@@ -20,8 +20,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build:demo
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: CLAMP_CHROME=chromium-headless-shell node tests/clamp-browser.mjs
+      - run: node tests/clamp-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

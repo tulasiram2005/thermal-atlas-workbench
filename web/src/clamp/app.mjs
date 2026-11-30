@@ -3,6 +3,7 @@ import '@fontsource/schibsted-grotesk/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import './clamp.css';
 import {features,defaults,materials} from './params.mjs';
+import {unpack} from './nominal.mjs';
 import {instrument} from './scene.mjs';
 import measured from '../../../docs/stl_measurements.json';
 import evidence from '../../../docs/clamp-study.json';
@@ -14,7 +15,7 @@ const number=(id,title,val,min,max)=>`<label>${title}<input id="${id}" type="num
 $('bench').innerHTML=`<header><a href="/">← Thermal Atlas</a><span>Model Mania / 2021</span></header>
 <div class="mast"><div><p>Phase 1 · Part inspection</p><h1>Clampforge</h1></div><div>Split clamp flange<br><small>Dimensions in millimetres</small></div></div>
 <div class="bench"><aside><h2>Feature tree</h2><div id="tree">${features.map((s,i)=>`<button data-stage="${i}" aria-pressed="${i===6}"><span>0${i+1}</span>${s}</button>`).join('')}</div>
-<h2>Dimensions</h2>${range('bore','Shaft bore',46,52,50,.5,'mm')}${range('slot','Saw cut',2,5,3,.25,'mm')}
+<div class="replay"><label>Build replay<input id="sequence" type="range" min="0" max="6" value="6"></label><button id="replay">Replay features</button><button id="skip" hidden>Skip to final</button></div><h2>Dimensions</h2>${range('bore','Shaft bore',46,52,50,.5,'mm')}${range('slot','Saw cut',2,5,3,.25,'mm')}
 <small>Edits rebuild the solid.</small><div class="metrics" id="geometry"></div></aside>
 <section class="viewport" aria-label="Model inspection"><div class="viewbar">${select('mode','Display',['Solid','Thermal','Deviation','X-ray'])}${select('pose','Camera',['Iso','Top','Front','Right','Bore-down'])}</div>
 <div id="scene"><div id="loading">Building the clamp…</div></div><div class="viewbar"><label><input id="wire" type="checkbox"> Wireframe</label><label><input id="zup" type="checkbox"> Z-up camera</label>${select('spin','Turntable',['Off','Slow','Fast'])}</div>
@@ -36,12 +37,12 @@ try{view=instrument($('scene'),(point,temp)=>{
  const delta=previousPoint?point.map((v,i)=>v-previousPoint[i]):null;
  $('probe').textContent=`XYZ (${point.map(v=>fmt(v)).join(', ')}) mm${temp===null?'':' · '+fmt(temp)+' °C'}${delta?' · ΔXYZ '+delta.map(v=>fmt(v)).join(', ')+' mm · Distance '+fmt(Math.hypot(...delta))+' mm':''}`;previousPoint=point;
 })}catch{$('loading').textContent='WebGL unavailable. Numerical studies, drawing and exports are available.'}
-const worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'}),pending=new Map();
+let worker;const pending=new Map();
 let serial=0,stage=6,revision=0,timer,working=false,valid=false,metrics,result,comparison,runSettings,frame=-1,player;
 function message(s){$('status').textContent=s}
-function request(action,data={}){return new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});worker.postMessage({id,action,...data})})}
-worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.payload)};
-worker.onerror=e=>{pending.forEach(p=>p.reject(Error(e.message)));pending.clear();message('The calculation worker could not load. Reload to try again.')};
+function request(action,data={}){if(!worker){worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});worker.onmessage=receive;worker.onerror=failed}return new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});worker.postMessage({id,action,params:params(),stage,...data})})}
+const receive=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.error?p.reject(Error(data.error)):p.resolve(data.payload)};
+const failed=e=>{pending.forEach(p=>p.reject(Error(e.message)));pending.clear();message('The calculation worker could not load. Reload to try again.')};
 const params=()=>({bore:+$('bore').value,slot:+$('slot').value});
 const value=id=>+$ (id).value;
 const bc=()=>({...defaults,...params(),material:$('material').value,tight:$('tight').checked,fixedBase:$('baseType').selectedIndex===1,fluxMode:$('source').selectedIndex===1,...Object.fromEntries(['hot','flux','ambient','base','hAir','baseH','contact'].map(k=>[k,value(k)]))});
@@ -54,19 +55,30 @@ function invalidate(){
  clearInterval(player);$('play').textContent='Play heat-up';result=null;frame=-1;$('timeline').hidden=true;$('legend').textContent='';
  $('results').textContent='Run the study for the current settings.';if($('mode').value==='Thermal')$('mode').value='Solid';view?.mode($('mode').value);controls();
 }
+const samples=new Map();
+const manifest=fetch('/clamp/features/manifest.json').then(r=>r.json());
+async function nominal(i){
+ if(!samples.has(i))samples.set(i,fetch('/clamp/features/'+i+'.bin').then(r=>r.arrayBuffer()).then(unpack));
+ return {metrics:(await manifest)[i],mesh:await samples.get(i)};
+}
+let replayTimer;
+function stopReplay(){clearInterval(replayTimer);replayTimer=null;$('skip').hidden=true}
+function stageTo(i){stage=i;$('sequence').value=String(i);document.querySelectorAll('[data-stage]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.stage===stage)));rebuild()}
+function replay(){if(working)return;stopReplay();stageTo(0);$('skip').hidden=false;replayTimer=setInterval(()=>{if(stage===5)stopReplay();stageTo(Math.min(6,stage+1))},900)}
+$('replay').onclick=replay;$('skip').onclick=()=>{stopReplay();stageTo(6)};$('sequence').oninput=()=>{stopReplay();stageTo(+$('sequence').value)};
 async function rebuild(){
  const id=++revision;valid=false;invalidate();comparison=null;$('sheet').replaceChildren();$('fidelity').textContent='Compare the current solid with the supplied STL.';
  clearTimeout(timer);message('Rebuilding CAD features…');
  timer=setTimeout(async()=>{try{
- const response=await request('build',{stage,params:params()});if(id!==revision)return;
+ const response=params().bore===50&&params().slot===3?await nominal(stage):await request('build');if(id!==revision)return;
  metrics=response.metrics;view?.model(response.mesh);if(view)$('loading').hidden=true;
  $('geometry').innerHTML=table([['Volume',fmt(metrics.volume/1000,2)+' cm³'],['Surface',fmt(metrics.area/100,2)+' cm²']]);
  valid=true;message(features[stage]+' ready.'+(metrics.warnings.length?' '+metrics.warnings.join(' '):''));
  }catch(e){if(id===revision)message(String(e))}finally{controls()}},160)
 }
-async function job(label,fn){if(working||!valid)return;working=true;controls();message(label+'…');
- document.querySelectorAll('#tree button,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=true);
- try{await fn();message(label+' complete.')}catch(e){message(String(e))}finally{working=false;document.querySelectorAll('#tree button,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=false);controls()}}
+async function job(label,fn){if(working||!valid)return;stopReplay();working=true;controls();message(label+'…');
+ document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=true);
+ try{await fn();message(label+' complete.')}catch(e){message(String(e))}finally{working=false;document.querySelectorAll('#tree button,#sequence,#replay,#skip,#slot,#bore,#setup input,#setup select').forEach(el=>el.disabled=false);controls()}}
 function showField(){if(!result)return;const values=frame<0?result.temperature:result.frames[frame].values;
  const bounds=view?.thermal(result,values,$('inferno').checked);
  $('mode').value='Thermal';view?.mode('Thermal');$('legend').textContent=bounds?`Temperature · ${fmt(bounds[0])} — ${fmt(bounds[1])} °C · ${frame<0?'steady':frame*5+' s'}`:'';
@@ -86,12 +98,12 @@ for(const ext of ['STEP','STL'])$(ext).onclick=()=>job(ext,async()=>save(await r
 $('GLB').onclick=()=>job('GLB',async()=>{if(!view)throw Error('WebGL required for GLB export');const {GLTFExporter}=await import('three/examples/jsm/exporters/GLTFExporter.js');const obj=view.part().clone();obj.visible=true;save(new Blob([await new GLTFExporter().parseAsync(obj,{binary:true})]),'phase-1.glb')});
 $('JSON').onclick=()=>save(new Blob([JSON.stringify({units:{length:'mm',temperature:'°C',heat:'W'},inputs:runSettings,result},(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v)]),'study.json');
 $('setup').oninput=invalidate;
-document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',()=>$(el.id+'Value').textContent=el.value+' '+el.dataset.unit));
-$('tree').onclick=e=>{const btn=e.target.closest('button');if(btn){stage=+btn.dataset.stage;document.querySelectorAll('[data-stage]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.stage===stage)));rebuild()}};
+document.querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',()=>{if($(el.id+'Value'))$(el.id+'Value').textContent=el.value+' '+el.dataset.unit}));
+$('tree').onclick=e=>{const btn=e.target.closest('button');if(btn){stopReplay();stageTo(+btn.dataset.stage)}};
 $('bore').oninput=$('slot').oninput=rebuild;$('pose').onchange=()=>view?.pose($('pose').value);$('wire').onchange=()=>view?.wire($('wire').checked);$('zup').onchange=()=>view?.up($('zup').checked);
 $('spin').onchange=()=>view?.spin($('spin').selectedIndex);$('slice').oninput=$('axis').onchange=()=>view?.section($('axis').value,value('slice')/100);
 $('mode').onchange=()=>{let m=$('mode').value;if(m==='Deviation'&&!comparison){$('mode').value='Solid';message('Compare surfaces to inspect deviation.')}if(m==='Thermal'&&!result){$('mode').value='Solid';message('Run a thermal study first.')}view?.mode($('mode').value)};
 $('inferno').onchange=()=>{if(result)showField()};$('time').oninput=()=>{frame=value('time')/5;showField()};
 $('play').onclick=()=>{if($('play').textContent==='Pause'){clearInterval(player);$('play').textContent='Play heat-up';return}$('play').textContent='Pause';player=setInterval(()=>{frame=(frame+1)%result.frames.length;$('time').value=String(frame*5);$('timeValue').textContent=frame*5+' s';showField()},450)};
 $('steady').onclick=()=>{clearInterval(player);$('play').textContent='Play heat-up';frame=-1;showField()};
-$('grid').selectedIndex=1;rebuild();
+$('grid').selectedIndex=1;if(view&&!matchMedia('(prefers-reduced-motion: reduce)').matches)replay();else rebuild();
