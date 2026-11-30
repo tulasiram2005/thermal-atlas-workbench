@@ -8,3 +8,6 @@ label{font-size:13px;display:block}aside label{margin:10px 0}output,dd,td,.metri
 #scene canvas{width:100%;height:100%;display:block}.bench aside,.bench form>*,.report>div{min-width:0}input,select{max-width:100%}
 @media(max-width:620px){.bench form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .flow{padding:8px 16px;color:var(--muted)}
+.study-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));border-block:1px solid var(--line)}
+.study-plots figure{margin:0;padding:20px;border-inline-end:1px solid var(--line);min-width:0}
+.study-plots figcaption{font:26px 'Instrument Serif',serif}.study-plots svg{width:100%;font-family:'IBM Plex Mono',monospace}.study-plots p{color:var(--muted);line-height:1.5;font-size:13px}
