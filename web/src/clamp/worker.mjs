@@ -25,6 +25,7 @@ self.onmessage=async({data})=>{
     }
     if(data.action==='build')payload={mesh,metrics:current.metrics};
     else if(data.action==='solve')payload=study(mesh,data.n,{...data.bc,boundaryAreas:current.metrics.boundaryAreas},data.transient);
+    else if(data.action==='basis'){const {buildBasis}=await import('./basis.mjs');payload=buildBasis(mesh,data.n,{...data.bc,boundaryAreas:current.metrics.boundaryAreas})}
     else if(data.action==='fidelity'){
       reference??=readSTL(await (await fetch('/clamp/phase-1.stl')).arrayBuffer());
       payload=fidelity(mesh,reference);

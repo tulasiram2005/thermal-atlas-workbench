@@ -28,12 +28,13 @@ ${select('baseType','Mounting pads',['Contact to sink','Fixed temperature'])}${n
 ${number('ambient','Air temperature (°C)',22,0,150)}${number('hAir','Air film (W/m²K)',12,1,500)}
 <label><input type="checkbox" id="tight"> Bridge slit with contact</label><label><input id="bolt" type="checkbox"> Add steel M8 thermal bridge</label><label><input id="corrected" type="checkbox" checked> Area-corrected boundaries</label>${number('contact','Slit conductance (W/m²K)',2500,10,100000)}
 <label><input type="checkbox" id="transient"> Include 60 s heat-up</label><button id="solve" class="primary">Run thermal study</button></form></aside></div>
-<div id="kpis" aria-label="Completed study"></div><p role="status" id="status"></p><section class="report"><div><h2>Thermal evidence</h2><div id="results">Run the study to inspect heat flow and the energy balance.</div></div><div><h2>Reference comparison</h2><button id="compare">Compare surfaces</button><div id="fidelity">Area-weighted sampling in both directions.</div></div></section>
+<section id="instant" hidden><h2>Temperature sensitivity</h2><p>Steady-field preview for the completed geometry and contacts. The evidence export contains the original solve.</p><button id="prepareBasis">Prepare temperature sliders</button><div id="basisControls"></div><output id="basisSummary"></output></section><div id="kpis" aria-label="Completed study"></div><p role="status" id="status"></p><section class="report"><div><h2>Thermal evidence</h2><div id="results">Run the study to inspect heat flow and the energy balance.</div></div><div><h2>Reference comparison</h2><button id="compare">Compare surfaces</button><div id="fidelity">Area-weighted sampling in both directions.</div></div></section>
 <section class="exports"><h2>Drawing and exports</h2><div>${['Drawing','STEP','STL','GLB','JSON','Print report'].map(x=>`<button id="${x.replace(' ','')}">${x}</button>`).join('')}<label><input id="inferno" type="checkbox"> Inferno palette</label><label><input id="autoRange" type="checkbox"> Auto temperature range</label></div><p><a href="/clamp/Clampforge-study.pdf">Download the nominal study (PDF)</a></p><div id="sheet"></div></section>
 <section class="surrogate-panel" id="surrogate" aria-label="Approximate conductance explorer"></section><section class="study-plots" aria-label="Nominal verification studies" id="studies"></section><details><summary>Mesh refinement and model limits</summary><p>ANSYS-style post-processing. Cell-centred finite volumes on the rebuilt geometry. Fixed-temperature or flux bore, selectable cooled mounting pads, convection on other exposed faces. The open slot is insulated. Tightening adds a thermal contact path with prescribed conductance; bolt preload and elastic deformation are unmeasured. Properties are nominal constants. Backward Euler uses 5 s steps.</p><p>Default open-gap study, measured on the nominal CAD reconstruction.</p><table><thead><tr><th>Cell pitch</th><th>Solid cells</th><th>Mean °C</th><th>Sink W</th></tr></thead><tbody>${evidence.cases.filter(c=>!c.tight&&[26,52,104].includes(c.n)).map(c=>`<tr><td>${c.h} mm</td><td>${c.count}</td><td>${c.mean.toFixed(2)}</td><td>${c.baseW.toFixed(2)}</td></tr>`).join('')}</tbody></table><p>Stair-stepped boundaries change the effective pad and bore area. Check mesh sensitivity before using heat rates. Free bore growth uses the mean temperature and unconstrained isotropic expansion. A small algebraic residual alone cannot establish physical accuracy.</p></details>
 <footer>Mesh by Yves Chaudron / Frank 3D · SOLIDWORKS Model Mania 2021 · <a href="https://www.printables.com/model/751541-solidworks-model-mania-2021">Reference</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></footer>`;
 renderEvidence($('studies')).catch(e=>{$('studies').textContent=e.message});
 $('padSet').addEventListener('change',()=>{if($('padSet').selectedIndex===2){$('source').selectedIndex=1;$('flux').value=12000}invalidate()});
+let basisGeneration=0;
 let view,refreshSurrogate,previousPoint=null;
 const fmt=(v,d=2)=>Number(v).toFixed(d);
 try{view=instrument($('scene'),(point,temp)=>{
@@ -57,6 +58,7 @@ function controls(){
 }
 function table(rows){return '<dl>'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'}
 function invalidate(){
+ basisGeneration++;$('instant').hidden=true;$('basisControls').replaceChildren();$('basisSummary').textContent='';$('prepareBasis').hidden=false;
  clearInterval(player);$('kpis').replaceChildren();$('play').textContent='Play heat-up';result=null;frame=-1;$('flow').disabled=true;$('timeline').hidden=true;$('legend').textContent='';
  $('results').textContent='Run the study for the current settings.';if(['Thermal','Mesh'].includes($('mode').value))$('mode').value='Solid';view?.mode($('mode').value);controls();
 }
@@ -101,7 +103,7 @@ $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
  line.setAttribute('points',logs.map((v,i)=>(6+308*i/Math.max(1,logs.length-1))+','+(6+88*(high-v)/(high-low||1))).join(' '));
  line.setAttribute('fill','none');line.setAttribute('stroke','#c9a15b');line.setAttribute('stroke-width','1.5');chart.append(line);
  const caption=document.createElement('p');caption.textContent='PCG convergence · log relative residual vs iteration';$('results').append(caption,chart);
- $('timeline').hidden=!result.frames.length;showField();
+ $('instant').hidden=false;$('timeline').hidden=!result.frames.length;showField();
 })};
 $('compare').onclick=()=>job('Surface comparison',async()=>{comparison=await request('fidelity');view?.errors(comparison);$('mode').value='Deviation';view?.mode('Deviation');$('fidelity').innerHTML=table([
  ['Surface samples',comparison.samples],['Volume delta',fmt(100*(metrics.volume/measured.volume_mm3-1))+' %'],['Area delta',fmt(100*(metrics.area/measured.area_mm2-1))+' %'],['Centroid distance',fmt(Math.hypot(...metrics.centroid.map((v,i)=>v-measured.centroid_mm[i])),3)+' mm'],['Envelope ΔXYZ',metrics.bounds[1].map((v,i)=>fmt(v-metrics.bounds[0][i]-(measured.bounds[1][i]-measured.bounds[0][i]),3)).join(', ')+' mm'],['Mean / P95 / sampled max',[comparison.mean,comparison.p95,comparison.max].map(v=>fmt(v,3)).join(' / ')+' mm']]);$('legend').textContent='Surface distance · 0 to '+fmt(comparison.p95,3)+' mm (upper colours saturate at P95).';
@@ -125,3 +127,24 @@ $('steady').onclick=()=>{clearInterval(player);$('play').textContent='Play heat-
 $('grid').selectedIndex=1;if(view&&!matchMedia('(prefers-reduced-motion: reduce)').matches){$('spin').selectedIndex=1;view.spin(1);if(!sessionStorage.getItem('clamp-intro')){sessionStorage.setItem('clamp-intro','1');replay()}else rebuild()}else rebuild();
 
 import('./surrogate-panel.mjs').then(({mountSurrogate})=>mountSurrogate($('surrogate'),([conductivity,hAir,baseH,contact])=>request('solve',{n:50,bc:{...defaults,conductivity,hAir,baseH,contact,pitch:2.5,corrected:true,tight:true,fluxMode:true,splitCooling:true}}),()=>stage===6&&params().bore===50&&params().slot===3)).then(fn=>{refreshSurrogate=fn}).catch(e=>{$('surrogate').textContent=e.message});
+
+$('prepareBasis').onclick=()=>job('Temperature basis',async()=>{
+ const revision=basisGeneration,inputs={...runSettings.bc},b=await request('basis',runSettings);
+ const {combineBasis}=await import('./basis.mjs');
+ if(revision!==basisGeneration)return;
+ const holder=$('basisControls');holder.replaceChildren();$('prepareBasis').hidden=true;
+ const update=()=>{
+   const r=combineBasis(b,inputs);
+   view?.thermal(result,r.temperature,$('inferno').checked,[20,100]);view?.mode('Thermal');$('mode').value='Thermal';
+   view?.flow(result,false);
+   $('legend').textContent='Steady sensitivity preview · 20 – 100 °C';
+   $('basisSummary').textContent='Mean '+fmt(r.mean)+' °C · pads '+fmt(r.padW)+' W · air '+fmt(r.airW)+' W';
+ };
+ for(const key of (inputs.fluxMode?['flux','base','ambient']:['hot','base','ambient'])){
+   const input=document.createElement('input'),label=document.createElement('label'),out=document.createElement('output');
+   input.type='range';input.min=key==='flux'?1:0;input.max=key==='flux'?100000:Math.max(160,inputs[key]);input.value=inputs[key];out.textContent=input.value;
+   label.textContent=({flux:'Bore flux (W/m²)',hot:'Bore (°C)',base:'Sink (°C)',ambient:'Air (°C)'})[key];label.append(out,input);holder.append(label);
+   input.oninput=()=>{inputs[key]=+input.value;out.textContent=input.value;update()};
+ }
+ update();
+});
