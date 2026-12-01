@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build:demo
+      - run: node tests/clamp-crossings.mjs
       - run: node tests/clamp-browser.mjs
       - name: Measure mobile accessibility and performance
         run: |

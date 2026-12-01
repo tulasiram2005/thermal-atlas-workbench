@@ -46,6 +46,24 @@ export function readSTL(buffer){
   for(let i=0;i<count;i++)for(let j=0;j<9;j++)vertices[i*9+j]=d.getFloat32(96+i*50+j*4,true);
   return {vertices};
 }
+// A shared edge can produce several hits. An entry and exit at the same
+// depth are a grazing contact: crossing both leaves the inside state intact.
+export function crossingDepths(hits) {
+  hits.sort((a, b) => a.point.z - b.point.z);
+  const depths = [];
+  for (let start = 0; start < hits.length;) {
+    const depth = hits[start].point.z;
+    let enters = false, exits = false, end = start;
+    while (end < hits.length && hits[end].point.z - depth <= 1e-5) {
+      const normal = hits[end++].face.normal.z;
+      enters ||= normal < 0;
+      exits ||= normal > 0;
+    }
+    if (enters !== exits) depths.push(depth);
+    start = end;
+  }
+  return depths;
+}
 export function voxelize(mesh,n,settings={}){
   if(!Number.isInteger(n)||n<10||n>104)throw Error('Unsupported grid');
   const h=settings.pitch??104/n, shift=settings.shift??0;
@@ -56,8 +74,7 @@ export function voxelize(mesh,n,settings={}){
   const ray=new Ray(new Vector3(),new Vector3(0,0,1));
   for(let y=0;y<ny;y++)for(let x=0;x<n;x++){
     ray.origin.set((x+.5-shift)*h+1e-7,(y+.5-shift)*h+2e-7,-2);
-    const hits=bvh.raycast(ray,DoubleSide).map(v=>v.point.z).sort((a,b)=>a-b);
-    const cuts=hits.filter((v,i)=>!i||v-hits[i-1]>1e-5);
+    const cuts=crossingDepths(bvh.raycast(ray,DoubleSide));
     if(cuts.length%2)throw Error('Surface ray has an unmatched crossing');
     for(let z=0;z<n;z++)if(cuts.filter(v=>v<(z+.5-shift)*h).length%2){
       ids[addr(x,y,z)]=cells.length;cells.push([x,y,z]);

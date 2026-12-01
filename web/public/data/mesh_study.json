@@ -134,13 +134,13 @@
   {
     "pitchMm": 2,
     "shift": 0,
-    "cells": 17998,
-    "meanC": 90.1763288222402,
-    "padW": 98.75399750787828,
-    "iterations": 357,
-    "residual": 9.067295356158087e-12,
-    "imbalanceW": -8.93649598765478e-10,
-    "detached": 20
+    "cells": 18002,
+    "meanC": 93.63816030458815,
+    "padW": 119.84918477784232,
+    "iterations": 313,
+    "residual": 8.621916038412435e-12,
+    "imbalanceW": -5.644622547151812e-10,
+    "detached": 0
   },
   {
     "pitchMm": 2,

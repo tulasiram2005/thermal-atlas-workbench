@@ -71,6 +71,32 @@
   "cases": [
     {
       "tight": false,
+      "padHeat": [
+        {
+          "xMm": 12,
+          "zMm": 12,
+          "faces": 20,
+          "watts": 28.977133564092814
+        },
+        {
+          "xMm": 12,
+          "zMm": 92,
+          "faces": 20,
+          "watts": 28.976216552346372
+        },
+        {
+          "xMm": 92,
+          "zMm": 12,
+          "faces": 20,
+          "watts": 28.936108935287393
+        },
+        {
+          "xMm": 92,
+          "zMm": 92,
+          "faces": 20,
+          "watts": 28.977799511385715
+        }
+      ],
       "boltConductance": 0,
       "boundaryAreas": {
         "bore": {
@@ -118,6 +144,32 @@
     },
     {
       "tight": false,
+      "padHeat": [
+        {
+          "xMm": 12,
+          "zMm": 12,
+          "faces": 69,
+          "watts": 29.731272172079446
+        },
+        {
+          "xMm": 12,
+          "zMm": 92,
+          "faces": 69,
+          "watts": 29.731271792519774
+        },
+        {
+          "xMm": 92,
+          "zMm": 12,
+          "faces": 69,
+          "watts": 29.65671485364865
+        },
+        {
+          "xMm": 92,
+          "zMm": 92,
+          "faces": 69,
+          "watts": 29.65716051263533
+        }
+      ],
       "boltConductance": 0,
       "boundaryAreas": {
         "bore": {
@@ -165,6 +217,32 @@
     },
     {
       "tight": true,
+      "padHeat": [
+        {
+          "xMm": 12,
+          "zMm": 12,
+          "faces": 69,
+          "watts": 29.731271694016918
+        },
+        {
+          "xMm": 12,
+          "zMm": 92,
+          "faces": 69,
+          "watts": 29.731272313216465
+        },
+        {
+          "xMm": 92,
+          "zMm": 12,
+          "faces": 69,
+          "watts": 29.656699221395336
+        },
+        {
+          "xMm": 92,
+          "zMm": 92,
+          "faces": 69,
+          "watts": 29.6571774959049
+        }
+      ],
       "boltConductance": 0,
       "boundaryAreas": {
         "bore": {
@@ -212,6 +290,32 @@
     },
     {
       "tight": false,
+      "padHeat": [
+        {
+          "xMm": 12,
+          "zMm": 12,
+          "faces": 80,
+          "watts": 29.99609073980189
+        },
+        {
+          "xMm": 12,
+          "zMm": 92,
+          "faces": 80,
+          "watts": 29.99608857116355
+        },
+        {
+          "xMm": 92,
+          "zMm": 12,
+          "faces": 80,
+          "watts": 29.92853946427767
+        },
+        {
+          "xMm": 92,
+          "zMm": 92,
+          "faces": 80,
+          "watts": 29.928466002599237
+        }
+      ],
       "boltConductance": 0,
       "boundaryAreas": {
         "bore": {
@@ -221,44 +325,70 @@
         },
         "pad": {
           "exactMm2": 1193.8052083641214,
-          "voxelMm2": 1200,
-          "scale": 0.9948376736367679
+          "voxelMm2": 1280,
+          "scale": 0.9326603190344699
         },
         "free": {
           "exactMm2": 39431.26174867188,
-          "voxelMm2": 50224,
-          "scale": 0.7851079513513834
+          "voxelMm2": 46272,
+          "scale": 0.8521624686348522
         },
         "slit": {
           "exactMm2": 1696.689540439847,
-          "voxelMm2": 1664,
-          "scale": 1.0196451565143312
+          "voxelMm2": 1744,
+          "scale": 0.9728724429127563
         }
       },
       "gridShift": 0,
-      "maxFlux": 292402.766826038,
+      "maxFlux": 169213.66634872684,
       "conductivity": 167,
-      "discarded": 20,
+      "discarded": 0,
       "h": 2,
       "n": 52,
       "ny": 30,
-      "residual": 9.067295356158087e-12,
-      "count": 17998,
-      "mean": 90.1763288222402,
-      "min": 50.02057771927157,
-      "max": 99.99506712794498,
-      "peak": 15940,
-      "input": 129.10533093682608,
-      "baseW": 98.75399750787828,
-      "airW": 30.351333429841446,
-      "balance": -8.93649598765478e-10,
+      "residual": 8.621916038412435e-12,
+      "count": 18002,
+      "mean": 93.63816030458815,
+      "min": 73.39780299551344,
+      "max": 99.99464352187195,
+      "peak": 15944,
+      "input": 152.6938656677204,
+      "baseW": 119.84918477784232,
+      "airW": 32.844680890442525,
+      "balance": -5.644622547151812e-10,
       "contacts": 0,
-      "boreGrowthMm": 0.08044806801024343,
+      "boreGrowthMm": 0.08453302915941403,
       "hotFaces": 2820,
-      "sinkFaces": 300
+      "sinkFaces": 320
     },
     {
       "tight": false,
+      "padHeat": [
+        {
+          "xMm": 12,
+          "zMm": 12,
+          "faces": 292,
+          "watts": 29.619230298877188
+        },
+        {
+          "xMm": 12,
+          "zMm": 92,
+          "faces": 292,
+          "watts": 29.61585321815252
+        },
+        {
+          "xMm": 92,
+          "zMm": 12,
+          "faces": 292,
+          "watts": 29.56064273561182
+        },
+        {
+          "xMm": 92,
+          "zMm": 92,
+          "faces": 292,
+          "watts": 29.512525277426658
+        }
+      ],
       "boltConductance": 0,
       "boundaryAreas": {
         "bore": {

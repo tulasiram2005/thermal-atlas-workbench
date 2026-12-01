@@ -44,8 +44,10 @@ The script checks the three nominal 2 mm placements against the release data. It
 
 | Nominal 2 mm grid shift (cells) | Pad faces per foot | Heat at X=12, Z=12 / 92 (W) | Heat at X=92, Z=12 / 92 (W) |
 |---|---:|---:|---:|
-| 0 | 75 | 28.26 / 28.26 | 21.12 / 21.12 |
+| 0 | 80 | 30.00 / 30.00 | 29.93 / 29.93 |
 | 1/3 | 74 | 28.27 / 28.38 | 28.36 / 28.41 |
 | 2/3 | 74 | 30.02 / 29.83 | 29.77 / 29.70 |
 
-All four feet are represented at every placement. Equal counts conceal a substantial side-to-side difference at zero shift. The separate insulated-air test gives 327.40 W total at zero shift and 443.10 W at two-thirds shift. Air convection alone cannot explain the difference. The current comparison does not establish which local boundary classifications or internal connections cause it.
+At zero shift, a ray grazing a mounting hole could meet two oppositely oriented triangles at nearly the same depth. Counting this as one crossing reversed the solid/void classification farther along the ray. The correction cancels a coincident entry and exit while counting duplicate same-direction hits once. It assumes consistently oriented closed surfaces.
+
+In the 2 mm zero-shift case the correction removed 20 detached cells and raised total pad heat from 98.754 to 119.849 W. The insulated-air test now gives 445.26 W at zero shift and 443.10 W at two-thirds shift. Repeating the full 24-case study changed only the 2 mm zero-shift result. Across the same twelve fine placements the range divided by the mean fell from 18.49% to 5.70%. The 5% target remains open. This spread measures numerical sensitivity to grid placement and pitch. Physical accuracy requires measured temperatures or heat flows under known boundary conditions.

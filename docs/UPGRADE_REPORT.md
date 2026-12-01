@@ -40,6 +40,8 @@ The ceiling of the underside recess now has a 1 mm blend. The revised volume pas
 | 3 | 107.833 | 117.341 |
 | 4 | 109.457 | 120.494 |
 
+**Original release measurements.** The subsequent mounting-hole crossing correction raised the 2 mm zero-shift value to 119.849 W. The revised twelve-placement spread is 5.70%. See the [mounting-foot diagnostic](CLAMPFORGE.md#mounting-foot-diagnostic) for the reproduced fault and updated results.
+
 At 1, 1.5, 2 and 2.08 mm the observed range divided by the mean across twelve placements is 18.49%. The target was 5%. In the hollow-cylinder check, correction reduced absolute heat-rate error at three of six pitches. Matching total surface area leaves local stair-step and connectivity errors. Three placements do not bound physical error.
 
 ## Contact and temperature sensitivity
