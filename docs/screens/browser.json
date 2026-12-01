@@ -1,0 +1,29 @@
+{
+  "layouts": [
+    360,
+    768,
+    1280,
+    1920
+  ],
+  "errors": [],
+  "external": [],
+  "checks": [
+    "Underside inspection",
+    "Steady temperature basis",
+    "Surrogate confirmed with FVM",
+    "Split cooling with bolt bridge",
+    "Surface comparison",
+    "50-grid solve",
+    "Transient keyboard scrub",
+    "Drawing sheet",
+    "JSON download",
+    "Stale result invalidation"
+  ],
+  "renderer": {
+    "fps": 59.888208677136475,
+    "firstPartMs": 1680.6000000000058,
+    "seatErrorMm": 7.6518025720956e-15,
+    "environment": "Headless Chrome CI with SwiftShader, 390 px viewport"
+  },
+  "axe": []
+}

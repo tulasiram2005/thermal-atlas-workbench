@@ -116,3 +116,5 @@ Start with the seven-stage feature replay. Edit the bore or saw cut to rebuild t
 The clamp grid is 50 × 50 across the footprint with 29 layers in height at nominal dimensions. The original browser Solver Lab now also supports 50 × 50 × 50. Its three methods run sequentially in the worker; a full comparison can take over a minute on slower devices.
 
 [Mesh metrology](docs/stl_measurements.json) · [Measured reconstruction and thermal checks](docs/clamp-study.json) · [50³ solver evidence](docs/grid-50.json) · [Study assumptions and reproduction](docs/CLAMPFORGE.md)
+
+For the updated clamp use **Underside** to inspect the pocket, **Mesh** to inspect the solver cells, and **Split cooling** to test asymmetric mounting. The [upgrade evaluation](docs/UPGRADE_REPORT.md) records measured outcomes and missed targets. The [90-second demonstration](docs/DEMO_SCRIPT.md) follows the live controls.
