@@ -32,3 +32,15 @@ label{font-size:13px;display:block}aside label{margin:10px 0}output,dd,td,.metri
 @media(min-width:768px) and (max-width:1279px){.bench{position:relative;display:grid;grid-template-columns:190px minmax(0,1fr)}.bench .viewport{grid-column:2;grid-row:1}.panel-nav{grid-column:2;grid-row:2}.drawer-open #thermal-controls{position:absolute;z-index:3;right:0;top:0;width:min(340px,80%);max-height:80svh;overflow:auto;border:1px solid var(--line)}.bench form{display:block}}
 @media(max-width:767px){.panel-nav{order:-1;position:sticky;top:0;z-index:2;justify-content:center}.bench form{display:block}.bench #thermal-controls,.bench #part-controls{width:100%}.panel-nav button[aria-expanded=true]{color:var(--brass);border-color:var(--brass)}}
 @media print{.panel-nav,.evidence-nav,.surrogate-panel,.assembly{display:none!important}}
+
+.study-footer {max-width:1880px;margin:auto;border-top:1px solid var(--line);line-height:1.55}
+.study-footer strong {color:var(--text)}
+.study-footer p {margin:8px 0}
+.study-footer-bar,.study-footer-bar nav {display:flex;align-items:center;gap:4px}
+.study-footer-bar {flex-wrap:wrap;gap:12px;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+.study-footer-bar a {display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+.study-footer-bar a:hover {color:var(--brass)}
+.study-footer-bar small {margin-inline-start:auto;font-size:12px}
+.footer-top {padding-inline:12px;border:1px solid var(--line);text-decoration:none}
+@media (max-width:640px) {.study-footer-bar small {flex-basis:100%;margin:0}}
+@media print {.study-footer-bar nav,.footer-top {display:none}}
