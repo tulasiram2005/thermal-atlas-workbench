@@ -1,6 +1,6 @@
 # Thermal Atlas
 
-[Open the live Solver Lab](https://thermal-atlas-workbench.vercel.app/) · [Download the complete source ZIP](https://github.com/tulasiram2005/thermal-atlas-workbench/archive/refs/heads/main.zip) · [Architecture guide](docs/ARCHITECTURE.md)
+[Open Clampforge](https://thermal-atlas-workbench.vercel.app/clamp.html) · [Open the live Solver Lab](https://thermal-atlas-workbench.vercel.app/) · [Download the complete source ZIP](https://github.com/tulasiram2005/thermal-atlas-workbench/archive/refs/heads/main.zip) · [Architecture guide](docs/ARCHITECTURE.md)
 
 Thermal Atlas is an engineering workbench for studying steady heat conduction. Its **browser Solver Lab** compares three numerical methods on the same solid. Its **desktop workbench** adds a one-dimensional rod experiment with an analytical reference, STL and thermal CSV inspection, serial and parallel batch comparisons, gradient checks, and simulated device connection and recovery.
 
@@ -12,6 +12,15 @@ Thermal Atlas is an engineering workbench for studying steady heat conduction. I
 4. Choose **Export evidence** to download the completed study as JSON. If you change the geometry or grid, compare again to enable export for the new settings.
 
 Iteration counts describe convergence on the chosen mesh. Browser solve times are single observations and depend on the device. The constricted-block result still depends on mesh resolution.
+
+### Run the flange study on the same deployment
+
+From the home page choose **Clampforge · flange study**. Use **← Thermal Atlas** to return. For a reproducible first run:
+
+1. Keep the **50 mm shaft bore** and **3 mm saw cut**. Select **Al 6061-T6**, **Four bolted pads**, and **50 × 50**. Leave the slit open and area correction enabled.
+2. Set **Fixed temperature** at the bore to **100 °C**. Select **Contact to sink**, set the sink to **20 °C** and pad conductance to **1800 W/(m²·K)**. Set air to **22 °C** and the air film to **12 W/(m²·K)**.
+3. Choose **Run thermal study**. Expect a mean near **93.81 °C**, **118.78 W** to the pads and **32.71 W** to air. Use **Thermal** or **Mesh**, then cut through the bore with the section slider. **JSON** exports the study.
+4. For a second experiment select **Split cooling · two +Z feet** and **Heat flux** at **12,000 W/m²**. Run once with the slit open, then enable **Bridge slit with contact** at **2500 W/(m²·K)** and repeat. Compare peak temperatures under these same flux conditions.
 
 ## Run the browser edition on your laptop
 
@@ -40,6 +49,12 @@ Open the **Local** URL printed in the terminal (normally `http://127.0.0.1:4173`
 ```mermaid
 flowchart TD
     V["Vercel or local static preview"] --> B["Browser Solver Lab · React + TypeScript"]
+    V --> CF["Clampforge · JavaScript modules"]
+    CF --> CW["CAD and analysis Web Worker"]
+    CW --> OC["Replicad + OpenCascade WASM · parametric solid"]
+    OC --> FV["Occupied Cartesian cells · typed-array finite volume + diagonal PCG"]
+    FV --> CF
+    CF --> CV["Three.js field, sections, drawing and evidence export"]
     B --> W["Dedicated Web Worker"]
     W --> M["WebAssembly · C++17 finite-volume solver"]
     M -->|Temperatures, residuals and heat balance| W
@@ -56,7 +71,7 @@ flowchart TD
     T["Native evaluation CLI"] --> C
 ```
 
-Both 3D editions use the same C++ solver source. Vite builds the browser edition into `web/dist-demo` and the desktop interface into `web/dist`. The desktop server binds to the local machine. [Component map, request flows and verification](docs/ARCHITECTURE.md)
+The desktop and browser cube/block experiments share the C++ solver. Clampforge has its own variable-contact finite-volume solver in JavaScript. Vite builds the browser edition into `web/dist-demo` and the desktop interface into `web/dist`. The desktop server binds to the local machine. [Component map, request flows and verification](docs/ARCHITECTURE.md)
 
 ## Run the original Windows 11 package
 

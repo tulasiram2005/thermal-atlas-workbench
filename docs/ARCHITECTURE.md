@@ -38,6 +38,27 @@ flowchart LR
     CLI --> Export["Atomic local file exports"]
 ```
 
+## Two studies on one static deployment
+
+```mermaid
+flowchart TD
+    V[Vercel static files] --> B[Solver Lab /]
+    V --> F[Clampforge /clamp.html]
+    B --> W[Worker running Emscripten C++ solver]
+    W --> R[React solver comparison and JSON]
+    F --> P[Packed nominal mesh for initial display]
+    F --> C[Worker running Replicad and OpenCascade WASM]
+    C --> T[Tessellated edited solid]
+    T --> A[Cell classification and boundary assembly]
+    A --> S[Typed-array diagonal PCG or implicit heat-up]
+    S --> D[Three.js field and study JSON]
+    C --> E[STEP and projected drawing]
+    V --> H[Held-out surrogate and mesh study data]
+    H --> F
+```
+
+The browser downloads the study assets and computes locally. The surrogate estimates the nominal split-cooling response at fixed geometry. **Confirm with solver** checks the selected conductances against a numerical solve. The desktop loopback service below is a separate entry point.
+
 ## Local request flow
 
 ```mermaid
