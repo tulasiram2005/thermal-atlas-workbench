@@ -28,3 +28,24 @@ python3 tools/clamp_report.py /tmp/thermal-clamp-mesh.json
 The nominal aluminium properties follow the [ASM/MatWeb 6061-T6 sheet](https://asm.matweb.com/search/SpecificMaterial.asp?bassnum=MA6061T6). The other selectable constants are representative sensitivity inputs. The reference test is an independent 1D slab with prescribed ends. It checks the conduction operator; the 3D mesh study additionally checks geometric sensitivity.
 
 OpenCascade's embind loader creates JavaScript bindings at runtime. Only the content-hashed CAD worker response permits dynamic evaluation; document responses retain the original script restrictions. The browser regression serves the production headers when exercising the worker.
+
+## Mounting-foot diagnostic
+
+After a solve, expand **Heat through each mounting foot** under Thermal evidence. The X and Z coordinates identify the centres of the four mounting holes in millimetres. The table counts downward sink faces and sums their heat flow in watts. A positive value means heat flows into the sink. Uncooled feet have zero sink faces. The JSON export includes the unrounded values under `result.padHeat`.
+
+To reproduce the grid-placement comparison with the nominal reconstructed mesh:
+
+```sh
+node web/tests/clamp-cad.mjs /tmp/clamp-mesh.json
+node tools/diagnose_pad_paths.mjs /tmp/clamp-mesh.json > pad-paths.json
+```
+
+The script checks the three nominal 2 mm placements against the release data. It also repeats each solve with air insulated and pads held at 20 °C. The bore stays at 100 °C and the slit is open. For each placement it reports bore and pad area corrections, individual foot loads, and the number and net heat flow of vertical cell links at each height. Layer heights move with the grid origin.
+
+| Nominal 2 mm grid shift (cells) | Pad faces per foot | Heat at X=12, Z=12 / 92 (W) | Heat at X=92, Z=12 / 92 (W) |
+|---|---:|---:|---:|
+| 0 | 75 | 28.26 / 28.26 | 21.12 / 21.12 |
+| 1/3 | 74 | 28.27 / 28.38 | 28.36 / 28.41 |
+| 2/3 | 74 | 30.02 / 29.83 | 29.77 / 29.70 |
+
+All four feet are represented at every placement. Equal counts conceal a substantial side-to-side difference at zero shift. The separate insulated-air test gives 327.40 W total at zero shift and 443.10 W at two-thirds shift. Air convection alone cannot explain the difference. The current comparison does not establish which local boundary classifications or internal connections cause it.

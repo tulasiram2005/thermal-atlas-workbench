@@ -190,6 +190,20 @@ export function pcg(A,rhs,initial,storage=0,tol=1e-9){
   if(residual>tol*2||!Number.isFinite(residual))throw Error('True residual did not reach tolerance');
   return {x,history,residual};
 }
+// Each sink entry represents a downward boundary face on one mounting foot.
+export function padHeatByFoot(grid, sink, temperature, sinkTemperature) {
+  const feet = [12, 92].flatMap(xMm => [12, 92].map(zMm => ({xMm, zMm, faces: 0, watts: 0})));
+  const {h, shift = 0} = grid;
+  grid.cells.forEach(([x, , z], i) => {
+    if (sink[i] === 0) return;
+    const right = (x + 0.5 - shift) * h > 52;
+    const back = (z + 0.5 - shift) * h > 52;
+    const foot = feet[2 * Number(right) + Number(back)];
+    foot.faces++;
+    foot.watts += sink[i] * (temperature[i] - sinkTemperature);
+  });
+  return feet;
+}
 export function study(mesh,n,bc,transient=false){
   const grid=voxelize(mesh,n,bc),A=assemble(grid,bc),N=A.diag.length,initial=new Float64Array(N).fill(bc.ambient);
   const run=pcg(A,A.rhs,initial,0,1e-11);let input=0,baseW=0,airW=0,peak=0,minimum=Infinity,mean=0;
@@ -211,7 +225,7 @@ export function study(mesh,n,bc,transient=false){
     }
     maxFlux=Math.max(maxFlux,k*Math.hypot(gradient[3*i],gradient[3*i+1],gradient[3*i+2]));
   }
-  return {boltConductance:A.boltG,boundaryAreas:A.areas,gridShift:grid.shift,gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n:grid.n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
+  return {padHeat:padHeatByFoot(grid,A.sink,run.x,bc.base),boltConductance:A.boltG,boundaryAreas:A.areas,gridShift:grid.shift,gradient,maxFlux,conductivity:k,discarded:grid.discarded,cells:grid.cells,h:grid.h,n:grid.n,ny:grid.ny,temperature:run.x,residual:run.residual,history:run.history,frames,
     count:N,mean,min:minimum,max:run.x[peak],peak,input,baseW,airW,balance:input-baseW-airW,contacts:A.contact.length,
     boreGrowthMm:bc.bore*materials[bc.material][3]*(mean-bc.ambient),hotFaces:A.hotFaces,sinkFaces:A.sinkFaces};
 }

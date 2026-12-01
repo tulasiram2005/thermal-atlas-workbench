@@ -97,6 +97,11 @@ $('setup').onsubmit=e=>{e.preventDefault();job('Thermal solve',async()=>{
  runSettings={bc:{...bc(),...($('grid').selectedIndex>=2?{pitch:Number($('grid').value.split(' ')[0])}:{})},n:$('grid').selectedIndex>=2?50:parseInt($('grid').value),transient:$('transient').checked};result=await request('solve',runSettings);frame=-1;
  $('results').innerHTML=table([['Active cells',result.count.toLocaleString()],['Pitch',fmt(result.h)+' mm'],['Temperature range',fmt(result.min)+' – '+fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Bore input',fmt(result.input)+' W'],['Pad removal',fmt(result.baseW)+' W'],['Air removal',fmt(result.airW)+' W'],['Imbalance',result.balance.toExponential(2)+' W'],['True relative residual',result.residual.toExponential(2)],['PCG iterations',result.history.length-1],['Slit contact links',result.contacts],['Peak reconstructed flux',fmt(result.maxFlux/1000)+' kW/m²'],['Peak gradient',fmt(result.maxFlux/result.conductivity)+' K/m'],['Detached voxels excluded',result.discarded],['Hot cell centre',result.cells[result.peak].map(v=>fmt((v+.5)*result.h)).join(', ')+' mm'],['Free bore growth',fmt(result.boreGrowthMm,3)+' mm']]);
  $('results').insertAdjacentHTML('beforeend',table([['Steel bolt bridge',fmt(result.boltConductance,4)+' W/K'],...Object.entries(result.boundaryAreas).map(([key,a])=>[key+' · CAD / voxel (mm²)',fmt(a.exactMm2,1)+' / '+fmt(a.voxelMm2,1)+' · ×'+fmt(a.scale,3)])]));
+ const padRows = result.padHeat.map(foot =>
+   '<tr><th scope="row">'+foot.xMm+', '+foot.zMm+'</th><td>'+foot.faces+'</td><td>'+fmt(foot.watts)+'</td></tr>'
+ ).join('');
+ $('results').insertAdjacentHTML('beforeend',
+   '<details><summary>Heat through each mounting foot</summary><table><thead><tr><th scope="col">Foot centre X, Z (mm)</th><th scope="col">Pad faces</th><th scope="col">Heat to sink (W)</th></tr></thead><tbody>'+padRows+'</tbody></table></details>');
  const kpis=[['Peak',fmt(result.max)+' °C'],['Mean',fmt(result.mean)+' °C'],['Pad share',fmt(100*result.baseW/result.input,1)+' %'],['Residual',result.residual.toExponential(1)],['Pitch',fmt(result.h)+' mm']];
  $('kpis').innerHTML=kpis.map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('');
  const chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
